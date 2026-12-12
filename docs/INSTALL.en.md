@@ -89,9 +89,12 @@ Double-clicking `MyBookshelf.pkg` shows a *"Not Opened"* warning. It appears bec
 1. Open **Apple menu → System Settings → Privacy & Security**.
 2. Scroll to the bottom and find the **Security** section.
 3. Next to *"MyBookshelf.pkg was blocked"*, click **[Open Anyway]**.
-4. If asked again, click **[Open Anyway]** and enter your Mac password (or use Touch ID).
 
 <img src="img/install/mac-2-open-anyway.png" width="491" alt="Open Anyway button in System Settings">
+
+4. One more confirmation appears. Click **[Open Anyway]** (the middle button) and enter your Mac password (or use Touch ID).
+
+<img src="img/install/mac-2b-confirm.png" width="260" alt="Confirmation dialog — Open Anyway">
 
 > This line only appears right after you have seen the warning in step 2. If it is missing, double-click `MyBookshelf.pkg` again and come back.
 
