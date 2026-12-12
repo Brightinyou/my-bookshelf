@@ -69,5 +69,19 @@ Start-Sleep 12; Front; Shot "finished"
 Key "{ENTER}"
 Start-Sleep 50; Front; Shot "app_first_run_1"
 Start-Sleep 25; Front; Shot "app_first_run_2"
+# ③ «설정 창 열기» 를 눌러 뜨는 창 (번호 고르는 창)
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class M {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, UIntPtr e);
+  public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(300); mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+}
+"@
+$h = [W]::GetForegroundWindow(); $r = New-Object W+RECT; [W]::GetWindowRect($h, [ref]$r) | Out-Null
+Write-Host "app window at $($r.L),$($r.T)"
+[M]::Click($r.L + 228, $r.T + 388)      # «설정 창 열기» 단추 (앱 창 안 228,388)
+Start-Sleep 10; Shot "ai_setup_window_1"
+Start-Sleep 15; Shot "ai_setup_window_2"
 Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { Write-Host "window: $($_.ProcessName) '$($_.MainWindowTitle)'" }
 if (Test-Path "$dir\install.log") { Get-Content "$dir\install.log" -Tail 15 }
