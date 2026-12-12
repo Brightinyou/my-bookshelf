@@ -63,22 +63,54 @@ Now go to [connect an AI](#after-installing--connect-an-ai).
 
 ## Install on macOS
 
+The pictures below were taken on a Mac set to Korean; the English button names are given in the text.
+
 ### 1. Download the installer
 
-Click [**Download MyBookshelf.pkg ⬇️**](https://github.com/Brightinyou/my-bookshelf/releases/latest/download/MyBookshelf.pkg). The file is only a few hundred KB; that is expected.
+Click [**Download MyBookshelf.pkg ⬇️**](https://github.com/Brightinyou/my-bookshelf/releases/latest/download/MyBookshelf.pkg). The file is only a few hundred KB; that is expected. It lands in your **Downloads** folder.
 
-### 2. Run it — a security warning appears the first time
+### 2. Double-click — when the warning appears, click [Done]
 
-- In Downloads, **control-click (or right-click) `MyBookshelf.pkg` → Open → Open**.
-- If it is still blocked, go to **Apple menu → System Settings → Privacy & Security** and click **[Open Anyway]**.
+Double-clicking `MyBookshelf.pkg` shows a *"Not Opened"* warning. It appears because the app comes from an individual developer. Click **[Done]** (the lower button).
 
-### 3. Install
+> ⚠️ Do not click **[Move to Trash]** — that deletes the file.
 
-Click **[Continue] → [Install]** and enter your Mac password. It may take a few minutes depending on your connection. Do not close the installer.
+<img src="img/install/mac-1-warning.png" width="260" alt="macOS security warning">
 
-### 4. Open the app
+### 3. Click [Open Anyway] in System Settings
 
-The app opens by itself when the installation finishes. Later, start **My Bookshelf** from **Launchpad** or the **Applications** folder.
+1. Open **Apple menu → System Settings → Privacy & Security**.
+2. Scroll to the bottom and find the **Security** section.
+3. Next to *"MyBookshelf.pkg was blocked"*, click **[Open Anyway]**.
+4. If asked again, click **[Open Anyway]** and enter your Mac password (or use Touch ID).
+
+<img src="img/install/mac-2-open-anyway.png" width="491" alt="Open Anyway button in System Settings">
+
+> This line only appears right after you have seen the warning in step 2. If it is missing, double-click `MyBookshelf.pkg` again and come back.
+
+### 4. Click [Continue]
+
+The installer opens. Click **[Continue]**.
+
+<img src="img/install/mac-3-continue.png" width="620" alt="Installer introduction">
+
+### 5. Click [Install]
+
+<img src="img/install/mac-4-install.png" width="620" alt="Installation type page">
+
+### 6. Enter your Mac password
+
+Use Touch ID, or click **[Use Password…]** and enter the password you use to log in to your Mac.
+
+<img src="img/install/mac-5-password.png" width="260" alt="Password prompt">
+
+### 7. Done — click [Close]
+
+When you see *"The installation was successful"*, click **[Close]**. The app opens by itself. A first install may take **a few minutes** while it downloads what it needs, so keep the installer open and wait.
+
+<img src="img/install/mac-6-done.png" width="620" alt="Installation complete">
+
+Later, start **My Bookshelf** from **Launchpad** or the **Applications** folder.
 
 ---
 

@@ -76,8 +76,10 @@ Now go to [Connect an AI](#connect-an-ai).
 > The file is only a few hundred KB — that is normal. What it needs is downloaded during installation.
 
 **2. Run it — a security warning appears the first time ⚠️**
-- In your Downloads folder, **control-click (or right-click) `MyBookshelf.pkg` → Open → Open**.
-- If it is still blocked: **Apple menu → System Settings → Privacy & Security** → **[Open Anyway]**.
+- Double-click `MyBookshelf.pkg` in your Downloads folder. A *"Not Opened"* warning appears — click **[Done]** (not [Move to Trash]).
+- Go to **Apple menu → System Settings → Privacy & Security**, scroll to **Security** at the bottom and click **[Open Anyway]**.
+- On older macOS (14 or earlier), **control-click → Open → Open** also works.
+- Step-by-step pictures: [Installation in pictures — macOS](docs/INSTALL.en.md#install-on-macos)
 
 **3. Install**
 **[Continue] → [Install] → enter your Mac password**. If Python is missing it is downloaded from python.org and installed automatically, so this can take **a few minutes** depending on your connection. Do not close the installer.

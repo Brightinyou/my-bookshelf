@@ -65,20 +65,50 @@
 
 ### 1. 설치 파일 내려받기
 
-[**MyBookshelf.pkg 내려받기 ⬇️**](https://github.com/Brightinyou/my-bookshelf/releases/latest/download/MyBookshelf.pkg) 를 누릅니다. 파일이 수백 KB로 작은 것이 정상입니다.
+[**MyBookshelf.pkg 내려받기 ⬇️**](https://github.com/Brightinyou/my-bookshelf/releases/latest/download/MyBookshelf.pkg) 를 누릅니다. 파일이 수백 KB로 작은 것이 정상입니다. 내려받은 파일은 **다운로드** 폴더에 있습니다.
 
-### 2. 실행 — 처음 한 번은 보안 경고가 뜹니다
+### 2. 더블클릭 — 경고 창이 뜨면 [완료]
 
-- 다운로드 폴더의 `MyBookshelf.pkg` 를 **control-클릭(또는 오른쪽 클릭) → 열기 → 열기** 로 실행합니다.
-- 그래도 막히면 **Apple 메뉴 → 시스템 설정 → 개인정보 보호 및 보안** 에서 **[그래도 열기]** 를 누릅니다.
+`MyBookshelf.pkg` 를 더블클릭하면 *"열지 않음"* 경고 창이 뜹니다. 개인이 만든 프로그램이라 뜨는 안내입니다. **[완료]** 를 누릅니다.
 
-### 3. 설치
+> ⚠️ **[휴지통으로 이동]** 은 누르지 마세요. 파일이 지워집니다.
 
-**[계속] → [설치] → 맥 암호 입력** 순서로 누릅니다. 인터넷 상태에 따라 몇 분 걸릴 수 있습니다. 설치 창을 닫지 마세요.
+<img src="img/install/mac-1-warning.png" width="260" alt="맥 보안 경고 창">
 
-### 4. 앱 열기
+### 3. 시스템 설정에서 [그래도 열기]
 
-설치가 끝나면 앱이 자동으로 열립니다. 다음부터는 **Launchpad** 나 **응용 프로그램** 폴더의 **My Bookshelf** 를 누르세요.
+1. 화면 왼쪽 위 **Apple 메뉴 → 시스템 설정 → 개인정보 보호 및 보안** 을 엽니다.
+2. 맨 아래로 내려가 **보안** 칸을 찾습니다.
+3. *"MyBookshelf.pkg을(를) 차단했습니다"* 옆의 **[그래도 열기]** 를 누릅니다.
+4. 확인 창이 한 번 더 뜨면 **[그래도 열기]** 를 누르고, 맥 암호(또는 Touch ID)를 넣습니다.
+
+<img src="img/install/mac-2-open-anyway.png" width="491" alt="시스템 설정의 그래도 열기 단추">
+
+> 이 줄은 2번에서 경고 창을 본 직후에만 나타납니다. 안 보이면 `MyBookshelf.pkg` 를 다시 더블클릭한 뒤 돌아오세요.
+
+### 4. [계속] 누르기
+
+설치 창이 열립니다. **[계속]** 을 누릅니다.
+
+<img src="img/install/mac-3-continue.png" width="620" alt="설치 프로그램 첫 화면">
+
+### 5. [설치] 누르기
+
+<img src="img/install/mac-4-install.png" width="620" alt="설치 유형 화면">
+
+### 6. 맥 암호 넣기
+
+Touch ID를 대거나, **[암호 사용…]** 을 눌러 맥을 켤 때 쓰는 암호를 넣습니다.
+
+<img src="img/install/mac-5-password.png" width="260" alt="암호 입력 창">
+
+### 7. 끝 — [닫기]
+
+*"성공적으로 설치되었습니다"* 가 나오면 **[닫기]** 를 누릅니다. 앱은 자동으로 열립니다. 처음 설치할 때는 필요한 것을 받아 오느라 **몇 분** 걸릴 수 있으니 설치 창을 닫지 말고 기다리세요.
+
+<img src="img/install/mac-6-done.png" width="620" alt="설치 완료 화면">
+
+다음부터는 **Launchpad** 나 **응용 프로그램** 폴더의 **My Bookshelf** 를 누르세요.
 
 ---
 
