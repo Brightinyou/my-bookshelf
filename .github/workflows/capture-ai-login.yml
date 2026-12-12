@@ -1,0 +1,36 @@
+name: Capture AI sign-in screens (Windows)
+
+# 설명서에 넣을 «AI 연결» 로그인 화면을 찍는다.
+on:
+  workflow_dispatch:
+
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - choice: "1"
+            name: claude
+            url: ""
+          - choice: "2"
+            name: codex
+            url: "https://auth.openai.com/codex/device"
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download released Setup.exe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --repo ${{ github.repository }} --pattern Setup.exe --dir .
+      - name: Install, open AI setup, capture
+        shell: pwsh
+        run: ./dev/installer/capture-ai-login.ps1 -Setup "$PWD\Setup.exe" -Out "$PWD\shots" -Choice "${{ matrix.choice }}" -OpenUrl "${{ matrix.url }}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ai-login-${{ matrix.name }}
+          path: shots
+          retention-days: 14

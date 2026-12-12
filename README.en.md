@@ -7,6 +7,8 @@ Feed it PDF, Word (.docx), Hangul (.hwp/.hwpx) or text (.txt) files → get **su
 [![Download for Windows](https://img.shields.io/badge/Windows-Setup.exe-0078D4?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTMgM2g4LjJ2OC4ySDNWM3ptOS44IDBIMjF2OC4yaC04LjJWM3pNMyAxMi44aDguMlYyMUgzdi04LjJ6bTkuOCAwSDIxVjIxaC04LjJ2LTguMnoiLz48L3N2Zz4K)](https://github.com/Brightinyou/my-bookshelf/releases/latest/download/Setup.exe)
 [![Download for macOS](https://img.shields.io/badge/macOS-.pkg-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Brightinyou/my-bookshelf/releases/latest/download/MyBookshelf.pkg)
 
+> 🖼️ **Need help installing? [Installation in pictures](docs/INSTALL.en.md)**
+>
 > 🇰🇷 한국어: [README.md](README.md) · 📘 Every screen in detail: [User manual](docs/MANUAL.en.md)
 
 ---
@@ -74,8 +76,10 @@ Now go to [Connect an AI](#connect-an-ai).
 > The file is only a few hundred KB — that is normal. What it needs is downloaded during installation.
 
 **2. Run it — a security warning appears the first time ⚠️**
-- In your Downloads folder, **control-click (or right-click) `MyBookshelf.pkg` → Open → Open**.
-- If it is still blocked: **Apple menu → System Settings → Privacy & Security** → **[Open Anyway]**.
+- Double-click `MyBookshelf.pkg` in your Downloads folder. A *"Not Opened"* warning appears — click **[Done]** (not [Move to Trash]).
+- Go to **Apple menu → System Settings → Privacy & Security**, scroll to **Security** at the bottom and click **[Open Anyway]**.
+- On older macOS (14 or earlier), **control-click → Open → Open** also works.
+- Step-by-step pictures: [Installation in pictures — macOS](docs/INSTALL.en.md#install-on-macos)
 
 **3. Install**
 **[Continue] → [Install] → enter your Mac password**. If Python is missing it is downloaded from python.org and installed automatically, so this can take **a few minutes** depending on your connection. Do not close the installer.
@@ -128,7 +132,7 @@ Work through the menu at the top from left to right. Add files by **dragging the
 
 | Step | Menu | What it does |
 |:---:|---|---|
-| 1 | 📄 **Text** | Pulls the text out of your files. Scanned PDFs work too. |
+| 1 | 📄 **Text** | Pulls the text out of your files. Scanned PDFs need a text layer (OCR). |
 | 2 | ✂️ **Chapter split** | Splits a book into chapters. |
 | 3 | 🌐 **Translation** | Translates foreign-language documents into your target language. Documents already in that language are skipped. |
 | 4 | 📝 **Summaries** | Writes a summary note for each chapter. |
@@ -174,7 +178,7 @@ Click **⚙️ Settings → Check for updates**. (On a very old version, before 
 Close the app completely and open it again. If nothing changes, click **«Stop My Bookshelf»** in the Start menu and open the app again.
 
 **Q. Do scanned PDFs work?**
-Yes. If the text comes out garbled, use **«🔬 Text quality check»** on the Text screen to have the AI re-read it (a few minutes to tens of minutes, depending on the page count).
+Scans that already have a text layer (OCR) work. If the text comes out garbled, use **«🔬 Text quality check»** on the Text screen to have the AI re-read it (a few minutes to tens of minutes, depending on the page count). A scan with no text layer at all (images only) is skipped with an *“OCR preprocessing required”* notice — run OCR on it with another tool first.
 
 **Q. (Mac) «Check for updates» does not update the app.**
 This happens if you installed with a `.pkg` older than v1.2.74. Run this once in Terminal, or reinstall with the latest `.pkg`:

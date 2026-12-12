@@ -7,6 +7,8 @@ PDF·Word(.docx)·한글(.hwp/.hwpx)·텍스트(.txt) 파일을 넣으면 → **
 [![Windows 내려받기](https://img.shields.io/badge/Windows-Setup.exe-0078D4?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZiIgZD0iTTMgM2g4LjJ2OC4ySDNWM3ptOS44IDBIMjF2OC4yaC04LjJWM3pNMyAxMi44aDguMlYyMUgzdi04LjJ6bTkuOCAwSDIxVjIxaC04LjJ2LTguMnoiLz48L3N2Zz4K)](https://github.com/Brightinyou/my-bookshelf/releases/latest/download/Setup.exe)
 [![macOS 내려받기](https://img.shields.io/badge/macOS-.pkg-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/Brightinyou/my-bookshelf/releases/latest/download/MyBookshelf.pkg)
 
+> 🖼️ **설치가 어렵다면: [그림으로 보는 설치](docs/INSTALL.md)**
+>
 > 🇬🇧 English: [README.en.md](README.en.md) · 📘 화면별 자세한 설명: [사용 설명서](docs/MANUAL.md)
 
 ---
@@ -74,8 +76,10 @@ PDF·Word(.docx)·한글(.hwp/.hwpx)·텍스트(.txt) 파일을 넣으면 → **
 > 파일이 수백 KB로 작은 것이 정상입니다. 필요한 것은 설치하면서 받아 옵니다.
 
 **2. 실행 — 처음 한 번은 보안 경고가 뜹니다 ⚠️**
-- 다운로드 폴더의 `MyBookshelf.pkg` 를 **control-클릭(또는 오른쪽 클릭) → 열기 → 열기** 로 실행하세요.
-- 그래도 막히면: **Apple 메뉴 → 시스템 설정 → 개인정보 보호 및 보안** 에서 **[그래도 열기]** 를 누르세요.
+- 다운로드 폴더의 `MyBookshelf.pkg` 를 더블클릭하면 *"열지 않음"* 경고 창이 뜹니다. **[완료]** 를 누르세요 ([휴지통으로 이동]은 누르지 마세요).
+- **Apple 메뉴 → 시스템 설정 → 개인정보 보호 및 보안** 맨 아래 **보안** 칸에서 **[그래도 열기]** 를 누르세요.
+- 예전 macOS(14 이하)에서는 **control-클릭 → 열기 → 열기** 로도 됩니다.
+- 그림으로 보려면: [그림으로 보는 설치 — macOS](docs/INSTALL.md#macos에-설치하기)
 
 **3. 설치**
 **[계속] → [설치] → 맥 암호 입력**. 파이썬이 없으면 python.org에서 받아 자동으로 설치하므로, 인터넷 상태에 따라 **몇 분** 걸릴 수 있습니다. 설치 창을 닫지 마세요.
@@ -128,7 +132,7 @@ PDF·Word(.docx)·한글(.hwp/.hwpx)·텍스트(.txt) 파일을 넣으면 → **
 
 | 순서 | 메뉴 | 하는 일 |
 |:---:|---|---|
-| 1 | 📄 **텍스트 변환** | 파일에서 글자를 뽑아냅니다. 스캔한 PDF도 됩니다. |
+| 1 | 📄 **텍스트 변환** | 파일에서 글자를 뽑아냅니다. 스캔한 PDF는 글자 인식(OCR)이 된 것이어야 합니다. |
 | 2 | ✂️ **챕터 분할** | 책을 장(챕터)별로 나눕니다. |
 | 3 | 🌐 **번역** | 외국어 문서를 한국어(또는 설정한 언어)로 옮깁니다. 한국어 문서는 건너뜁니다. |
 | 4 | 📝 **문서요약** | 장마다 요약 노트를 만듭니다. |
@@ -172,7 +176,7 @@ Obsidian 위키 노트는 설정에서 고른 **옵시디언 보관함(Vault)** 
 앱을 완전히 닫았다가 다시 여세요. 그래도 그대로면 시작 메뉴의 **«Stop My Bookshelf»** 를 누른 뒤 다시 여세요.
 
 **Q. 스캔한 PDF도 되나요?**
-됩니다. 글자가 이상하게 나오면 텍스트 변환 화면의 **«🔬 본문 품질 검사»** 를 눌러 AI로 다시 읽게 하세요(쪽수에 따라 몇 분~수십 분).
+글자 인식(OCR)이 된 스캔본은 됩니다. 글자가 이상하게 나오면 텍스트 변환 화면의 **«🔬 본문 품질 검사»** 를 눌러 AI로 다시 읽게 하세요(쪽수에 따라 몇 분~수십 분). 글자 인식이 전혀 안 된 스캔본(그림뿐인 PDF)은 *«OCR 사전 처리가 필요합니다»* 라고 알리고 건너뜁니다 — 다른 프로그램으로 OCR을 먼저 해서 넣어 주세요.
 
 **Q. (맥) 앱 안에서 «업데이트 확인» 을 눌러도 판이 안 올라가요.**
 v1.2.74 이전 `.pkg` 로 설치한 경우입니다. 터미널에서 아래를 한 번만 실행하거나, 최신 `.pkg` 로 다시 설치하세요.
