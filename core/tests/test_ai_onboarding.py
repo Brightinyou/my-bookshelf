@@ -64,6 +64,23 @@ class WindowsSetupScriptTest(unittest.TestCase):
         self.assertIn("AI CLI 선택", s)
         self.assertIn("번호를 입력하세요", s)
 
+    def test_installer_output_never_leaks_into_ready_flags(self):
+        """새 윈도우에서 Claude 를 고르면 설정 창이 로그인 전에 닫혔다 (2026-12-12 러너 실측).
+
+        설치 프로그램이 화면에 찍는 글이 Install-Claude 의 반환값에 섞여 배열이 됐고,
+        Save-Preferences 의 [bool] 인자에서 스크립트가 죽었다 — 설정 저장도 로그인도 없이."""
+        s = self.SCRIPT.read_text(encoding="utf-8-sig")
+        import re
+        # 함수 안에서 부르는 바깥 프로그램은 출력을 화면으로 보낸다(반환값에 안 섞이게).
+        for call in (r"-File \$installer", r"npm\.cmd install -g \$Package",
+                     r"--id OpenJS\.NodeJS\.LTS --silent `\s+--accept-source-agreements --accept-package-agreements",
+                     r"--id Obsidian\.Obsidian --silent `\s+--accept-source-agreements --accept-package-agreements"):
+            self.assertRegex(s, call + r" \| Out-Host", call)
+        # 호출부는 마지막 값만 본다.
+        for fn in ("Install-Claude", "Install-Codex", "Install-Obsidian"):
+            self.assertIn(f"Last-Bool ({fn})", s)
+        self.assertNotRegex(s, r"Ready = Install-(Claude|Codex|Obsidian)\b")
+
     def test_node_installs_without_winget(self):
         s = self.SCRIPT.read_text(encoding="utf-8-sig")
         self.assertIn("function Install-NodeZip", s)

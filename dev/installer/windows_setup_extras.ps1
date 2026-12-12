@@ -59,6 +59,13 @@ function Add-UserPath([string] $Directory) {
     Refresh-Path
 }
 
+function Last-Bool($Value) {
+    # 함수 안의 명령이 화면 출력을 흘리면 반환값이 배열이 된다. 마지막 값만 본다.
+    $items = @($Value)
+    if ($items.Count -eq 0) { return $false }
+    return [bool]$items[-1]
+}
+
 function Have-Command([string] $Name) {
     return [bool](Get-Command $Name -ErrorAction SilentlyContinue)
 }
@@ -100,7 +107,7 @@ function Ensure-Node {
     Say (L 'Codex 에 필요한 Node.js 를 설치합니다.' 'Installing Node.js LTS for Codex.')
     if (Have-Command 'winget') {
         & winget install -e --id OpenJS.NodeJS.LTS --silent `
-            --accept-source-agreements --accept-package-agreements
+            --accept-source-agreements --accept-package-agreements | Out-Host
         Refresh-Path
     }
     if (-not ((Have-Command 'node') -and (Have-Command 'npm.cmd'))) {
@@ -117,7 +124,7 @@ function Ensure-Node {
 
 function Install-NpmPackage([string] $Package) {
     if (-not (Ensure-Node)) { return $false }
-    & npm.cmd install -g $Package
+    & npm.cmd install -g $Package | Out-Host
     Refresh-Path
     return $LASTEXITCODE -eq 0
 }
@@ -131,7 +138,12 @@ function Install-Claude {
     try {
         $installer = Join-Path $env:TEMP 'claude-install.ps1'
         Invoke-WebRequest 'https://claude.ai/install.ps1' -OutFile $installer -UseBasicParsing
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer
+        # ★| Out-Host 가 꼭 있어야 한다 (2026-12-12). 없으면 설치 프로그램이 화면에 찍는
+        #   글이 이 함수의 «반환값»에 섞여 들어가 `$true` 가 아니라 배열이 되고,
+        #   Save-Preferences 의 [bool] 인자에서 스크립트가 통째로 죽는다 — 설정은 저장되지
+        #   않고 로그인도 뜨지 않은 채 창이 닫혔다 (새 윈도우 러너 실측). Claude 가 이미
+        #   깔린 PC 에서는 이 줄을 지나지 않아 드러나지 않았다.
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer | Out-Host
         $code = $LASTEXITCODE
         Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue
         if ($code -ne 0) { throw "claude install.ps1 exit code $code" }
@@ -183,7 +195,7 @@ function Install-Obsidian {
     Say (L '옵시디언을 설치합니다.' 'Installing Obsidian.')
     if (Have-Command 'winget') {
         & winget install -e --id Obsidian.Obsidian --silent `
-            --accept-source-agreements --accept-package-agreements
+            --accept-source-agreements --accept-package-agreements | Out-Host
         if (Test-Path -LiteralPath $obsidian) { return $true }
     }
     try { return Install-ObsidianDirect $obsidian }
@@ -300,11 +312,11 @@ while ($choice -notin @('1', '2', '3', '4')) {
 $claudeReady = $false
 $codexReady = $false
 if ($choice -in @('1', '3')) {
-    try { $claudeReady = Install-Claude }
+    try { $claudeReady = Last-Bool (Install-Claude) }
     catch { Warn (L 'Claude 설치에 실패했습니다.' 'Claude installation failed.'); Warn $_.Exception.Message; Log $_ }
 }
 if ($choice -in @('2', '3')) {
-    try { $codexReady = Install-Codex }
+    try { $codexReady = Last-Bool (Install-Codex) }
     catch { Warn (L 'Codex 설치에 실패했습니다.' 'Codex installation failed.'); Warn $_.Exception.Message; Log $_ }
 }
 
@@ -326,7 +338,7 @@ if ($obsidianReady) {
     Write-Host ''
     $obsidianChoice = Read-Host (L '옵시디언도 설치할까요? (y/N)' 'Install Obsidian too? (y/N)')
     if ($obsidianChoice -match '^(y|yes|ㅛ)$') {
-        try { $obsidianReady = Install-Obsidian }
+        try { $obsidianReady = Last-Bool (Install-Obsidian) }
         catch { Warn (L '옵시디언 설치에 실패했습니다.' 'Obsidian installation failed.'); Warn $_.Exception.Message; Log $_ }
         # 성공·실패를 꼭 알린다 — 조용히 넘어가면 됐는지 알 수 없다 (2026-09-30).
         if ($obsidianReady) { Say (L '옵시디언을 설치했습니다.' 'Obsidian has been installed.') }
