@@ -132,7 +132,7 @@ Work through the menu at the top from left to right. Add files by **dragging the
 
 | Step | Menu | What it does |
 |:---:|---|---|
-| 1 | 📄 **Text** | Pulls the text out of your files. Scanned PDFs work too. |
+| 1 | 📄 **Text** | Pulls the text out of your files. Scanned PDFs need a text layer (OCR). |
 | 2 | ✂️ **Chapter split** | Splits a book into chapters. |
 | 3 | 🌐 **Translation** | Translates foreign-language documents into your target language. Documents already in that language are skipped. |
 | 4 | 📝 **Summaries** | Writes a summary note for each chapter. |
@@ -178,7 +178,7 @@ Click **⚙️ Settings → Check for updates**. (On a very old version, before 
 Close the app completely and open it again. If nothing changes, click **«Stop My Bookshelf»** in the Start menu and open the app again.
 
 **Q. Do scanned PDFs work?**
-Yes. If the text comes out garbled, use **«🔬 Text quality check»** on the Text screen to have the AI re-read it (a few minutes to tens of minutes, depending on the page count).
+Scans that already have a text layer (OCR) work. If the text comes out garbled, use **«🔬 Text quality check»** on the Text screen to have the AI re-read it (a few minutes to tens of minutes, depending on the page count). A scan with no text layer at all (images only) is skipped with an *“OCR preprocessing required”* notice — run OCR on it with another tool first.
 
 **Q. (Mac) «Check for updates» does not update the app.**
 This happens if you installed with a `.pkg` older than v1.2.74. Run this once in Terminal, or reinstall with the latest `.pkg`:
