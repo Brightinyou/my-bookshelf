@@ -20,9 +20,6 @@ jobs:
           - choice: "1"
             name: claude
             url: ""
-          - choice: "2"
-            name: codex
-            url: "https://auth.openai.com/codex/device"
     steps:
       - uses: actions/checkout@v5
       - name: Download released Setup.exe

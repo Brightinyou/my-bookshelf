@@ -37,10 +37,10 @@ function Shot([string]$name) {
   $bmp.Save("$base.full.png", [Drawing.Imaging.ImageFormat]::Png)
   $h = [W]::GetForegroundWindow(); $r = New-Object W+RECT
   if ([W]::DwmGetWindowAttribute($h, 9, [ref]$r, 16) -ne 0) { [W]::GetWindowRect($h, [ref]$r) | Out-Null }
-  $L = [Math]::Max($r.L, 0); $T = [Math]::Max($r.T, 0); $R = [Math]::Min($r.R, $b.Width); $B = [Math]::Min($r.B, $b.Height)
+  $x0 = [Math]::Max($r.L, 0); $y0 = [Math]::Max($r.T, 0); $x1 = [Math]::Min($r.R, $b.Width); $y1 = [Math]::Min($r.B, $b.Height)
   Write-Host ("[{0:d2}] {1}  front='{2}' rect={3},{4} {5}x{6}" -f $script:n, $name, (Title $h), $r.L, $r.T, ($r.R - $r.L), ($r.B - $r.T))
-  if (($R - $L) -gt 50 -and ($B - $T) -gt 50) {
-    $crop = $bmp.Clone((New-Object Drawing.Rectangle $L, $T, ($R - $L), ($B - $T)), $bmp.PixelFormat)
+  if (($x1 - $x0) -gt 50 -and ($y1 - $y0) -gt 50) {
+    $crop = $bmp.Clone((New-Object Drawing.Rectangle $x0, $y0, ($x1 - $x0), ($y1 - $y0)), $bmp.PixelFormat)
     $crop.Save("$base.png", [Drawing.Imaging.ImageFormat]::Png); $crop.Dispose()
   }
   $bmp.Dispose()
@@ -59,7 +59,11 @@ Start-Sleep 20; Shot "menu"
 # 번호 + Enter. 뒤따르는 Enter 는 «옵시디언도 설치할까요?» 의 기본값(N)으로 들어간다.
 [System.Windows.Forms.SendKeys]::SendWait("$Choice{ENTER}"); Start-Sleep 1
 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
-for ($i = 1; $i -le 14; $i++) { Start-Sleep 20; Shot ("after_{0:d2}" -f $i) }
+for ($i = 1; $i -le 8; $i++) { Start-Sleep 3; Shot ("quick_{0:d2}" -f $i) }
+for ($i = 1; $i -le 12; $i++) { Start-Sleep 20; Shot ("after_{0:d2}" -f $i) }
 if ($OpenUrl) { Start-Process $OpenUrl; Start-Sleep 25; Shot "url_1"; Start-Sleep 15; Shot "url_2" }
 Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { Write-Host "window: $($_.ProcessName) '$($_.MainWindowTitle)'" }
-Get-ChildItem "$dir\*.log" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "--- $($_.Name)"; Get-Content $_ -Tail 12 }
+Get-ChildItem "$dir\*.log", "$env:TEMP\mybookshelf-setup-extras.log" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "--- $($_.FullName) ($($_.Length) bytes)"; Get-Content $_ -Tail 40 | ForEach-Object { Write-Host "LOG| $_" } }
+Write-Host "claude on PATH: $((Get-Command claude -ErrorAction SilentlyContinue).Source)"
+Get-ChildItem "$HOME\.local\bin" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "local-bin: $($_.Name)" }
+Get-Process powershell, pwsh, claude, node -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "proc: $($_.ProcessName) $($_.Id) '$($_.MainWindowTitle)'" }
