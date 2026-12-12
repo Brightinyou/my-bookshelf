@@ -26,10 +26,14 @@ TABLE = "7 20 < 1 11 4 17"
 
 
 def _fake_complete(provider, model, system, prompt, **kw):
-    """본문은 번역하고, 소제목은 지시대로 «마야(Maya)»가 아닌 원문 그대로 돌려준다(검사 탈락)."""
+    """본문은 번역하고, 소제목은 검사에 떨어지는 답을 돌려준다.
+
+    ★원문 그대로(«7.3.1 Maya.»)가 아니라 조금 다른 답이다 — 짧은 줄을 AI 가 원문 그대로
+    돌려주면 이제 자동으로 원문 유지가 되어 도우미까지 오지 않는다 (2026-12-12,
+    tests/test_short_line_auto_keep.py). 도우미는 그 밖의 탈락을 푸는 길로 남는다."""
     if "Maya is navigating" in prompt:
         return "마야는 자라 온 종교 전통을 떠난 뒤 큰 정체성 변화를 겪고 있으며, 판단 없이 들어 줄 사람을 원한다."
-    return HEADING
+    return "7.3.1 Maya (Maya)."
 
 
 class ValidatorTest(unittest.TestCase):

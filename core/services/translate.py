@@ -19,6 +19,7 @@ services.langdetect가 무슨 언어인지 알아내고, 그 이름을 번역 �
 
 import hashlib
 import json
+import threading
 import re as _re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from difflib import SequenceMatcher
@@ -297,11 +298,40 @@ def set_override(ch_path: Path, paragraph: str, action: str, tgt: str = "") -> N
     _save_json_atomic(override_path(ch_path), {"version": 1, "entries": entries})
 
 
+# ─── 짧은 줄 자동 원문 유지 (2026-12-12) ─────────────────────────────────────
+# OCR 찌꺼기 «I 11»·이름뿐인 줄처럼 번역할 말이 없는 짧은 줄은 AI 가 원문을 그대로
+# 돌려준다. 검사기는 그것을 «번역 안 됨»으로 세어 장 전체가 «부분완료»에 갇혔고,
+# 다시 해도 같은 결과였다(Sölle 『Stellvertretung』 3장, 175단락 중 «I 11» 하나).
+# AI 가 **답은 했는데 원문 그대로**일 때만 원문 유지로 넘긴다 — 연결이 끊겨 답이
+# 없는 경우(None)는 여전히 실패다.
+SHORT_KEEP_CHARS = 40
+SHORT_ECHO_REASON = "짧은 줄 — AI 가 원문 그대로 돌려줌"
+_echo_state = threading.local()
+
+
+def _same_text(a: str | None, b: str | None) -> bool:
+    norm = lambda x: _re.sub(r"\s+", " ", x or "").strip()
+    return bool(norm(a)) and norm(a) == norm(b)
+
+
+def _note_echo(paragraph: str, *outputs: str | None) -> None:
+    if any(_same_text(paragraph, o) for o in outputs):
+        _echo_state.src = paragraph
+
+
+def take_echo(paragraph: str) -> bool:
+    """방금 번역 시도에서 AI 가 이 단락을 원문 그대로 돌려줬는가 (한 번 읽으면 지운다)."""
+    hit = getattr(_echo_state, "src", None) == paragraph
+    _echo_state.src = None
+    return hit
+
+
 def _translate_paragraph(paragraph: str, engine: str, glossary: dict | None = None,
                           src_lang: str = "", target: str = "", context: dict | None = None) -> str | None:
     target = target or target_language()
     tgt_name = langdetect.name(target, "en") or "Korean"
     extra = {"context": context} if context else {}
+    _echo_state.src = None
     ko = translate(paragraph, engine, glossary=glossary, src_lang=src_lang, target=target, **extra)
     if _translation_is_valid(paragraph, ko, target):
         return ko
@@ -312,6 +342,7 @@ def _translate_paragraph(paragraph: str, engine: str, glossary: dict | None = No
                       retry_instruction=_translate_retry_prompt("", target), **extra)
     if _translation_is_valid(paragraph, retry, target):
         return retry
+    _note_echo(paragraph, ko, retry)
     if _HEADING_LIKE_RE.match(paragraph.strip()):
         heading_retry = translate(
             paragraph,
@@ -324,7 +355,9 @@ def _translate_paragraph(paragraph: str, engine: str, glossary: dict | None = No
             **extra,
         )
         if _translation_is_valid(paragraph, heading_retry, target):
+            _echo_state.src = None
             return heading_retry
+        _note_echo(paragraph, heading_retry)
     return None
 
 
@@ -927,6 +960,17 @@ def _looks_like_section_heading(p: str) -> bool:
     return len(_SECTION_NUM_TOKEN.findall(p)) <= 2
 
 
+_ALPHA_RUN = _re.compile(r"[^\W\d_]+")
+_LETTER_OR_ROMAN = _re.compile(r"[A-Za-z]|[IVX]{1,6}")
+
+
+def _wordless_fragment(p: str) -> bool:
+    """글자 덩이가 모두 라틴 낱자 하나이거나 대문자 로마 숫자(I·V·X)인가.
+    한자 한 글자 제목(«序»)은 낱말이므로 해당하지 않는다."""
+    runs = _ALPHA_RUN.findall(p)
+    return bool(runs) and all(_LETTER_OR_ROMAN.fullmatch(r) for r in runs)
+
+
 def skip_reason(paragraph: str) -> str | None:
     """Translation policy, independent of whether a block is kept as a footnote.
 
@@ -942,6 +986,10 @@ def skip_reason(paragraph: str) -> str | None:
     # 표에서 떨어져 나온 «7 20 < 1 11 4 17» 같은 줄 — 글자가 하나도 없으면 번역할
     # 말이 없다. AI 가 그대로 돌려주면 «실패»로 세어 장이 완성되지 못했다 (2026-10-13).
     if len(p) <= 80 and not any(ch.isalpha() for ch in p):
+        return "숫자·기호 보존"
+    # «I 11»·«IV 3»·«a)» — 글자가 있어도 낱말이 아니라 낱자·로마 숫자뿐인 조각.
+    # 위 규칙을 «I» 한 글자로 빠져나가 장이 완성되지 못했다 (2026-12-12).
+    if len(p) <= SHORT_KEEP_CHARS and _wordless_fragment(p):
         return "숫자·기호 보존"
     if _looks_like_section_heading(p) or p.startswith("#"):
         return None
@@ -1291,6 +1339,7 @@ def translate_one_chapter(ch_path: Path, engine: str, progress_cb=None,
         out: list[str] = []
         bilingual_pairs: list[tuple[str, str]] = []  # (원문, 번역) — dropped 단락은 제외(out과 동일 기준)
         translated_n = preserved_n = dropped_n = failed_n = resumed_n = api_calls = 0
+        short_kept_n = failed_short_n = 0
         total = len(paras) or 1
         fatal_error = ""
         idx = 0
@@ -1431,11 +1480,20 @@ def translate_one_chapter(ch_path: Path, engine: str, progress_cb=None,
                             append_log(f"AI 이어받기 — {ch_path.name} {idx}단락부터 "
                                        f"{llm.PROVIDERS[_used['provider']]['label']} "
                                        f"({llm.PROVIDERS[_used['switched_from']]['label']} 사용량 한도)")
+                elif (not fatal_error and len(p.strip()) <= SHORT_KEEP_CHARS and take_echo(p)):
+                    out.append(p)
+                    bilingual_pairs.append((p, p))
+                    preserved_n += 1
+                    short_kept_n += 1
+                    cached_rows[idx] = {"idx": idx, "src": p, "tgt": p,
+                                        "status": "preserved", "reason": SHORT_ECHO_REASON}
                 else:
                     out.append(p)
                     bilingual_pairs.append((p, p))
                     failed_n += 1
                     fail_streak += 1
+                    if len(p.strip()) <= SHORT_KEEP_CHARS:
+                        failed_short_n += 1
                     cached_rows[idx] = {"idx": idx, "src": p, "tgt": p, "status": "failed"}
             cached_rows[idx].update(id=unit["id"], target=_target, key=key, kind=unit["kind"])
             if cached_rows[idx]["status"] == "translated":
@@ -1456,6 +1514,8 @@ def translate_one_chapter(ch_path: Path, engine: str, progress_cb=None,
         _src_label = language_name(src_lang) if src_lang else ""
         detail = ((f"{_src_label}→{target_language_name()} · " if _src_label else "")
                   + f"{len(out)}단락 처리 완료 · 재사용 {resumed_n} · 신규번역 {translated_n - resumed_n} · 원문보존 {preserved_n}")
+        if short_kept_n:
+            detail += f" (짧은 줄 {short_kept_n}개 포함)"
         if dropped_n:
             detail += f" · 삭제 {dropped_n}"
         if plan["removed"]:
@@ -1500,8 +1560,19 @@ def translate_one_chapter(ch_path: Path, engine: str, progress_cb=None,
                 "cache_version": planner.VERSION,
                 **_switch_info,
             })
-            return False, (f"부분완료: 번역 {translated_n}/{total} · 실패 {failed_n} — "
-                           + (fatal_error or "다시 시작하면 성공한 문단은 재사용합니다"))
+            # 문구가 «다시 시작하면…»뿐이라 다시 돌리게 만들었는데, 짧은 줄은 다시 해도
+            # 같다. 무엇이 남았고 어디서 푸는지를 말한다. 숫자도 «112/175»는 3분의 1이
+            # 빠진 것처럼 읽혔다 — 나머지는 원문 유지로 정상 처리된 것이다 (2026-12-12).
+            if fatal_error:
+                _next = fatal_error
+            elif failed_short_n == failed_n:
+                _next = (f"번역할 말이 없는 짧은 줄 {failed_n}개만 남았습니다. 번역 화면의 «문제 도우미»에서 "
+                         "«짧은 줄 모두 원문 유지하고 완성»을 누르면 끝납니다")
+            else:
+                _next = ("다시 시작하면 성공한 문단은 재사용합니다. 같은 문단이 또 실패하면 "
+                         "번역 화면의 «문제 도우미»에서 원인을 보고 풀 수 있습니다")
+            return False, (f"부분완료: 번역 {translated_n} · 원문 유지 {preserved_n} · 실패 {failed_n}"
+                           f" (전체 {total}단락) — " + _next)
         if want_plain:
             ko_path.write_text("\n\n".join(out).replace(_PAGE_TOKEN, "\f"),
                                encoding="utf-8")
