@@ -130,7 +130,11 @@ The first time the app opens you see the screen below. Translation and summaries
 **If you subscribe to ChatGPT or Claude**
 
 1. With **Subscription** selected, click **[Open setup window]**.
-2. In the new window choose a number: **1** Claude · **2** Codex (ChatGPT) · **3** both · **4** later
+2. A black window opens. **Type the number** of your subscription and press **Enter**: **1** Claude · **2** Codex (ChatGPT) · **3** both · **4** later
+
+   <img src="img/install/win-ko-8-ai-menu.png" width="700" alt="AI connection setup window — choose a number">
+
+   On a Mac the same choices appear in a **Terminal** window. (The picture is from a Korean install.)
 3. When the browser opens a sign-in page, sign in with your usual account.
 4. Return to the app and click **[Check again]**.
 
