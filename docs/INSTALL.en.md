@@ -138,8 +138,28 @@ The first time the app opens you see the screen below. Translation and summaries
    <img src="img/install/win-ko-8-ai-menu.png" width="700" alt="AI connection setup window — choose a number">
 
    On a Mac the same choices appear in a **Terminal** window. (The picture is from a Korean install.)
-3. When the browser opens a sign-in page, sign in with your usual account.
-4. Return to the app and click **[Check again]**.
+3. The tools you need are installed automatically (1–2 minutes). If it asks *"Install Obsidian too?"* and you are not sure, just press **Enter**.
+4. Sign in. Depending on the number you chose, it is one of the two below.
+5. When you have signed in, return to the app and click **[Check again]**.
+
+#### If you chose Claude (1)
+
+The Claude sign-in page opens in your browser by itself. Sign in with your usual account and allow the connection when asked.
+
+<img src="img/install/ai-claude-1-login.png" width="560" alt="Claude sign-in page">
+
+#### If you chose ChatGPT / Codex (2)
+
+The black window shows an **address** and a **one-time code** (valid for 15 minutes).
+
+<img src="img/install/ai-codex-1-code.png" width="760" alt="Codex sign-in instructions — address and one-time code">
+
+1. Open that address (`https://auth.openai.com/codex/device`) in your browser.
+2. Sign in with your ChatGPT account.
+
+   <img src="img/install/ai-codex-2-login.png" width="520" alt="ChatGPT (OpenAI) sign-in page">
+
+3. Where it asks for a code, type the **one-time code** from the black window.
 
 **If you have no subscription**, choose **API keys**, get a key from the address shown, paste it and click **[Save]**.
 
