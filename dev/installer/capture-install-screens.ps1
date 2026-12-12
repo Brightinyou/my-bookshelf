@@ -47,11 +47,17 @@ function Key([string]$k) { Front; [System.Windows.Forms.SendKeys]::SendWait($k);
 
 Write-Host "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
 $dir = Join-Path $env:LOCALAPPDATA "My Bookshelf"
-Start-Process $Setup
+# ① 언어 고르는 창 — 어느 키가 한국어를 고르는지 모르므로 차례로 눌러 보고 찍은 뒤 닫는다.
+$p = Start-Process $Setup -PassThru
 Start-Sleep 8; Front
 Shot "language_default"
-Key "{HOME}"; Shot "language_korean"
-Key "{ENTER}"; Front; Shot "page_a"
+foreach ($k in "{DOWN}", "{UP}", "{UP}", "{END}", "{HOME}") { Key $k; Shot ("language_" + $k.Trim("{}")) }
+Key "{ESC}"; Start-Sleep 2
+Get-Process | Where-Object { $_.ProcessName -match '^Setup' } | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep 3
+# ② 한국어로 설치 (언어 창은 건너뛴다)
+Start-Process $Setup -ArgumentList "/LANG=korean"
+Start-Sleep 8; Front; Shot "page_a"
 Key "{ENTER}"; Front; Shot "page_b"
 Key "{ENTER}"; Front; Shot "page_c"
 Key "{ENTER}"; Start-Sleep 3; Front; Shot "installing_1"
