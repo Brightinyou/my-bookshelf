@@ -49,6 +49,12 @@ function Shot([string]$name) {
 $dir = Join-Path $env:LOCALAPPDATA "My Bookshelf"
 $p = Start-Process $Setup -Wait -PassThru -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LANG=korean"
 Write-Host "setup exit=$($p.ExitCode)"
+# 설정 창이 사라지는 까닭을 보려고, 설치된 설정 스크립트에 기록(Transcript)을 켠다.
+$ex = "$dir\windows_setup_extras.ps1"
+$src = Get-Content $ex -Raw -Encoding UTF8
+$src = $src -replace "(?m)^\`$ErrorActionPreference = 'Stop'", "`$ErrorActionPreference = 'Stop'`r`nStart-Transcript -Path `"`$env:TEMP\extras-transcript.txt`" -Force | Out-Null"
+[IO.File]::WriteAllText($ex, $src, [Text.UTF8Encoding]::new($true))
+Write-Host "transcript hook: $([bool]($src -match 'Start-Transcript'))"
 Start-Process "$dir\.venv\Scripts\MyBookshelf.exe" -ArgumentList "`"$dir\core\desktop.py`"" -WorkingDirectory $dir
 Start-Sleep 60
 Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -match '^MyBookshelf' } | ForEach-Object { [W]::SetForegroundWindow($_.MainWindowHandle) | Out-Null }
@@ -60,10 +66,11 @@ Start-Sleep 20; Shot "menu"
 [System.Windows.Forms.SendKeys]::SendWait("$Choice{ENTER}"); Start-Sleep 1
 [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
 for ($i = 1; $i -le 8; $i++) { Start-Sleep 3; Shot ("quick_{0:d2}" -f $i) }
-for ($i = 1; $i -le 12; $i++) { Start-Sleep 20; Shot ("after_{0:d2}" -f $i) }
+for ($i = 1; $i -le 5; $i++) { Start-Sleep 20; Shot ("after_{0:d2}" -f $i) }
 if ($OpenUrl) { Start-Process $OpenUrl; Start-Sleep 25; Shot "url_1"; Start-Sleep 15; Shot "url_2" }
 Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { Write-Host "window: $($_.ProcessName) '$($_.MainWindowTitle)'" }
 Get-ChildItem "$dir\*.log", "$env:TEMP\mybookshelf-setup-extras.log" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "--- $($_.FullName) ($($_.Length) bytes)"; Get-Content $_ -Tail 40 | ForEach-Object { Write-Host "LOG| $_" } }
+if (Test-Path "$env:TEMP\extras-transcript.txt") { Get-Content "$env:TEMP\extras-transcript.txt" -Encoding UTF8 | ForEach-Object { Write-Host "TR| $_" } } else { Write-Host "TR| (no transcript)" }
 Write-Host "claude on PATH: $((Get-Command claude -ErrorAction SilentlyContinue).Source)"
 Get-ChildItem "$HOME\.local\bin" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "local-bin: $($_.Name)" }
 Get-Process powershell, pwsh, claude, node -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "proc: $($_.ProcessName) $($_.Id) '$($_.MainWindowTitle)'" }
