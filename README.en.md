@@ -185,7 +185,7 @@ Translation and summaries are done by an AI. The first time you open the app you
 1. With **Subscription** selected, click **[Open setup window]**.
 2. A black window opens. **Type the number** of your subscription and press **Enter**: **1** Claude · **2** Codex (ChatGPT) · **3** both · **4** later
 
-   <img src="docs/img/install/win-ko-8-ai-menu.png" width="700" alt="AI connection setup window — choose a number">
+   <img src="docs/img/install/win-ko-8-ai-menu.png" width="600" alt="AI connection setup window — choose a number">
 
    On a Mac the same choices appear in a **Terminal** window. (The picture is from a Korean install.)
 3. The tools you need are installed automatically (1–2 minutes). If it asks *"Install Obsidian too?"* and you are not sure, just press **Enter**.
@@ -202,7 +202,7 @@ The Claude sign-in page opens in your browser by itself. Sign in with your usual
 
 The black window shows an **address** and a **one-time code** (valid for 15 minutes).
 
-<img src="docs/img/install/ai-codex-1-code.png" width="760" alt="Codex sign-in instructions — address and one-time code">
+<img src="docs/img/install/ai-codex-1-code.png" width="720" alt="Codex sign-in instructions — address and one-time code">
 
 1. Open that address (`https://auth.openai.com/codex/device`) in your browser.
 2. Sign in with your ChatGPT account.

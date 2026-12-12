@@ -71,7 +71,7 @@ Touch ID를 대거나, **[암호 사용…]** 을 눌러 맥을 켤 때 쓰는 �
 1. **구독 계정** 이 골라진 채로 **[설정 창 열기]** 를 누릅니다.
 2. 검은 창이 새로 뜹니다. 쓰는 구독의 **번호를 누르고 Enter** 를 칩니다: **1** Claude · **2** Codex(ChatGPT) · **3** 둘 다 · **4** 나중에
 
-   <img src="img/install/win-ko-8-ai-menu.png" width="700" alt="AI 연결 설정 창 — 번호 고르기">
+   <img src="img/install/win-ko-8-ai-menu.png" width="600" alt="AI 연결 설정 창 — 번호 고르기">
 
    맥에서는 같은 내용이 **터미널** 창으로 뜹니다.
 3. 필요한 도구를 자동으로 설치합니다(1~2분). 도중에 *"옵시디언도 설치할까요?"* 라고 물으면, 잘 모르겠으면 그냥 **Enter** 를 칩니다.
@@ -88,7 +88,7 @@ Touch ID를 대거나, **[암호 사용…]** 을 눌러 맥을 켤 때 쓰는 �
 
 검은 창에 **주소**와 **일회용 코드**가 나옵니다(코드는 15분 동안만 쓸 수 있습니다).
 
-<img src="img/install/ai-codex-1-code.png" width="760" alt="Codex 로그인 안내 — 주소와 일회용 코드">
+<img src="img/install/ai-codex-1-code.png" width="720" alt="Codex 로그인 안내 — 주소와 일회용 코드">
 
 1. 브라우저에서 그 주소(`https://auth.openai.com/codex/device`)를 엽니다.
 2. ChatGPT 계정으로 로그인합니다.
