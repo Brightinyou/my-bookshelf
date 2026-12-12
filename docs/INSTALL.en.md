@@ -14,14 +14,21 @@ Follow the screens in order. The **red box** shows where to click.
 
 ### 1. Download the installer
 
-Click [**Download Setup.exe ⬇️**](https://github.com/Brightinyou/my-bookshelf/releases/latest/download/Setup.exe) (about 100 MB). The file usually lands in your **Downloads** folder.
+Click [**Download Setup.exe ⬇️**](https://github.com/Brightinyou/my-bookshelf/releases/latest/download/Setup.exe) (about 100 MB). When it finishes, `Setup.exe` appears at the top right of the browser. Click it to run it.
 
-### 2. Run Setup.exe — if a blue warning appears
+<img src="img/install/win-ko-0-download.png" width="324" alt="Setup.exe in the browser's download list">
 
-Double-click `Setup.exe`. A blue window (*"Windows protected your PC"*) may appear. It shows up because the app comes from an individual developer.
+> If the list has gone, double-click `Setup.exe` in your **Downloads** folder.
 
-1. Click the **More info** text in the window.
-2. Click the **Run anyway** button that appears below.
+### 2. The blue warning — [More info] → [Run anyway]
+
+A blue window (*"Windows protected your PC"*) appears. It shows up because the app comes from an individual developer. At first only **[Don't run]** is offered. Click the **More info** text. (The pictures of this window were taken on a Korean PC; the layout is the same.)
+
+<img src="img/install/win-ko-0a-smartscreen.png" width="400" alt="Windows protected your PC — More info">
+
+A **[Run anyway]** button now appears. Click it.
+
+<img src="img/install/win-ko-0b-smartscreen-run.png" width="400" alt="Windows protected your PC — Run anyway">
 
 ### 3. Choose a language
 

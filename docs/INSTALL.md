@@ -14,14 +14,21 @@
 
 ### 1. 설치 파일 내려받기
 
-[**Setup.exe 내려받기 ⬇️**](https://github.com/Brightinyou/my-bookshelf/releases/latest/download/Setup.exe) 를 누릅니다 (약 100MB). 내려받은 파일은 보통 **다운로드** 폴더에 있습니다.
+[**Setup.exe 내려받기 ⬇️**](https://github.com/Brightinyou/my-bookshelf/releases/latest/download/Setup.exe) 를 누릅니다 (약 100MB). 다 받으면 브라우저 오른쪽 위에 `Setup.exe` 가 나타납니다. 그것을 누르면 실행됩니다.
 
-### 2. Setup.exe 실행 — 파란 경고 창이 뜨면
+<img src="img/install/win-ko-0-download.png" width="324" alt="브라우저의 내려받기 목록에 나타난 Setup.exe">
 
-`Setup.exe` 를 더블클릭합니다. 파란 창(*"Windows의 PC 보호"*)이 뜰 수 있습니다. 개인이 만든 프로그램이라 뜨는 안내입니다.
+> 목록이 사라졌으면 **다운로드** 폴더에서 `Setup.exe` 를 더블클릭하세요.
 
-1. 창 안의 **[추가 정보]** 글자를 누릅니다.
-2. 아래에 새로 나타나는 **[실행]** 단추를 누릅니다.
+### 2. 파란 경고 창 — [추가 정보] → [실행]
+
+파란 창(*"Windows의 PC 보호"*)이 뜹니다. 개인이 만든 프로그램이라 뜨는 안내입니다. 처음에는 **[실행 안 함]** 단추만 보입니다. 창 안의 **[추가 정보]** 글자를 누릅니다.
+
+<img src="img/install/win-ko-0a-smartscreen.png" width="400" alt="Windows의 PC 보호 창 — 추가 정보">
+
+그러면 **[실행]** 단추가 새로 나타납니다. **[실행]** 을 누릅니다.
+
+<img src="img/install/win-ko-0b-smartscreen-run.png" width="400" alt="Windows의 PC 보호 창 — 실행">
 
 ### 3. 언어 고르기
 
