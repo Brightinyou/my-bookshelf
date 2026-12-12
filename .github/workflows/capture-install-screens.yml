@@ -2,11 +2,6 @@ name: Capture install screens (Windows)
 
 # 설명서에 넣을 설치 화면 그림을 찍는다. 릴리스된 Setup.exe 를 새 윈도우에서 사람처럼 돌린다.
 on:
-  push:
-    branches: [docs/install-screens]
-    paths:
-      - 'dev/installer/capture-install-screens.ps1'
-      - '.github/workflows/capture-install-screens.yml'
   workflow_dispatch:
 
 jobs:

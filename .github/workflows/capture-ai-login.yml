@@ -2,11 +2,6 @@ name: Capture AI sign-in screens (Windows)
 
 # 설명서에 넣을 «AI 연결» 로그인 화면을 찍는다.
 on:
-  push:
-    branches: [docs/install-screens]
-    paths:
-      - 'dev/installer/capture-ai-login.ps1'
-      - '.github/workflows/capture-ai-login.yml'
   workflow_dispatch:
 
 jobs:
@@ -20,6 +15,9 @@ jobs:
           - choice: "1"
             name: claude
             url: ""
+          - choice: "2"
+            name: codex
+            url: "https://auth.openai.com/codex/device"
     steps:
       - uses: actions/checkout@v5
       - name: Download released Setup.exe
