@@ -92,7 +92,7 @@
 
 검은 창에 **주소**와 **일회용 코드**가 나옵니다(코드는 15분 동안만 쓸 수 있습니다).
 
-<img src="img/install/ai-codex-1-code.png" width="720" alt="Codex 로그인 안내 — 주소와 일회용 코드">
+<img src="img/install/ai-codex-1-address-and-code.png" width="720" alt="Codex 로그인 안내 — 주소와 일회용 코드">
 
 1. 브라우저에서 그 주소(`https://auth.openai.com/codex/device`)를 엽니다.
 2. ChatGPT 계정으로 로그인합니다.

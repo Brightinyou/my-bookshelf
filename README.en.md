@@ -202,7 +202,7 @@ The Claude sign-in page opens in your browser by itself. Sign in with your usual
 
 The black window shows an **address** and a **one-time code** (valid for 15 minutes).
 
-<img src="docs/img/install/ai-codex-1-code.png" width="720" alt="Codex sign-in instructions — address and one-time code">
+<img src="docs/img/install/ai-codex-1-address-and-code.png" width="720" alt="Codex sign-in instructions — address and one-time code">
 
 1. Open that address (`https://auth.openai.com/codex/device`) in your browser.
 2. Sign in with your ChatGPT account.
