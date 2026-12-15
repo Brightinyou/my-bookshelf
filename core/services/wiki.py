@@ -475,6 +475,10 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
     # 예전에 만든 전체요약은 한글 이름뿐이라, 원문에서 확인되는 철자만 한 번 채워 넣는다.
     from services import author_name as _an
     author = _an.ensure(ws_name, stem, author, ov_file)
+    # 제목은 파일 이름이 아니라 글의 원래 제목으로 (2026-12-15 연구자 요청). 원문에서 확인되지
+    # 않으면 예전처럼 파일 이름을 쓴다. 노트 파일 이름·링크는 그대로 stem 이다.
+    from services import work_title as _wt
+    shown_title = _wt.ensure(ws_name, stem, ov.get("title", ""), ov_file) or stem
     today = __import__("datetime").date.today().isoformat()
     # 전체요약을 만든 실제 모델을 이어받는다 (LLM 무호출 반영 시 'default' 방지)
     model = (ov.get("model") or "").strip() or llm.effective_wiki_model()
@@ -490,7 +494,9 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
 
     tags_str = json.dumps([cat], ensure_ascii=False) if cat and cat != "기타" else "[]"
     lines = [
-        "---", f"title: {stem}", f"category: {cat}",
+        "---", f"title: {stem}",
+    ] + ([f'work_title: "{shown_title.replace(chr(34), chr(39))}"'] if shown_title != stem else []) + [
+        f"category: {cat}",
         f"tags: {tags_str}",
         f"source: {stem}.txt",
     ]
@@ -509,7 +515,7 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
     _bib_line = _nl.bib_line(author, _published, _publisher)
     lines += [
         f"model: {model}", f"generated: {today}", "---", "",
-        f"# {stem}", "",
+        f"# {shown_title}", "",
     ] + ([_bib_line, ""] if _bib_line else []) + [
         intro, "", f"**요약:** {summ}", "",
     ]
