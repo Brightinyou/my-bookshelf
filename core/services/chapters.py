@@ -592,11 +592,13 @@ def load_overview_file(path: Path) -> dict | None:
         mm = _re.search(r"(?m)^model:\s*(.+)$", text[:400])
         mp = _re.search(r"(?m)^published:\s*(.+)$", text[:400])
         mpub = _re.search(r"(?m)^publisher:\s*(.+)$", text[:400])
+        mt = _re.search(r"(?m)^title:\s*(.+)$", text[:600])
         summary, intro = parse_summary_md(text)
         if not (summary or intro):
             return None
         return {"category": category, "summary": summary, "intro": intro,
                 "author": ma.group(1).strip() if ma else "",
+                "title": mt.group(1).strip().strip('"') if mt else "",
                 "published_date": mp.group(1).strip().strip('"') if mp else "",
                 "publisher": mpub.group(1).strip().strip('"') if mpub else "",
                 "model": mm.group(1).strip() if mm else ""}
@@ -658,6 +660,10 @@ def summarize_book_overview(ws_name: str, stem: str) -> tuple[bool, str]:
     author = (ov.get("author") or "").strip() or _author_from_stem(stem)
     published = (ov.get("published_date") or "").strip()
     publisher = (ov.get("publisher") or "").strip()
+    # 원래 제목(파일 이름이 아닌) — 한 줄, 너무 길면 버린다 (2026-12-15)
+    work_title = " ".join(str(ov.get("title") or "").split())
+    if len(work_title) > 200:
+        work_title = ""
     # '#키워드 — 해설' 한 줄씩 — 줄바꿈 보존 (2026-07-09)
     keywords = "\n".join(ln.strip() for ln in (ov.get("keywords") or "").splitlines() if ln.strip())
     out = overview_file_for(ws_name, stem)
@@ -669,7 +675,8 @@ def summarize_book_overview(ws_name: str, stem: str) -> tuple[bool, str]:
             pass
     out.write_text(
         "---\n"
-        f"book: {stem}\n"
+        + (f"title: {work_title}\n" if work_title else "")
+        + f"book: {stem}\n"
         + (f"author: {author}\n" if author else "")
         + f"category: {ov.get('category', '기타')}\n"
         + (f"published: {published}\n" if published else "")

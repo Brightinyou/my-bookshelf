@@ -155,7 +155,7 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
     fm.update(meta or {})
     body = _strip_emoji(body)
 
-    title = _strip_emoji(fm.get("title") or (meta or {}).get("title") or "")
+    title = _strip_emoji(fm.get("work_title") or fm.get("title") or (meta or {}).get("title") or "")
     if title:
         # add_heading()이 아니라 일반 문단 + 큰 굵은 글자로 — add_heading을 쓰면 본문의
         # 첫 "# " 헤딩(레벨 1)과 개요 번호를 공유해 "1. 제목" 다음이 "2. 첫 헤딩"으로

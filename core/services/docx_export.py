@@ -144,7 +144,7 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         body = m.group(2)
     fm.update(meta or {})
 
-    title = fm.get("title") or (meta or {}).get("title") or ""
+    title = fm.get("work_title") or fm.get("title") or (meta or {}).get("title") or ""
     if title:
         # Word 의 «Title» 스타일(큰 글자·밑줄)은 쓰지 않는다 — 13pt 굵게 가운데.
         _h = doc.add_paragraph()

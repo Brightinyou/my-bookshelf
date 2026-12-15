@@ -53,7 +53,7 @@ class BibLineTest(unittest.TestCase):
     def test_hub_note_builder_puts_it_under_the_title(self):
         src = (Path(nl.__file__).parent / "wiki.py").read_text(encoding="utf-8")
         self.assertIn("_nl.bib_line(author, _published, _publisher)", src)
-        self.assertRegex(src, r'f"# \{stem\}", "",\s*\] \+ \(\[_bib_line, ""\] if _bib_line else \[\]\)')
+        self.assertRegex(src, r'f"# \{shown_title\}", "",\s*\] \+ \(\[_bib_line, ""\] if _bib_line else \[\]\)')
 
 
 @unittest.skipUnless(HAVE_DOCX, "python-docx 가 없는 환경")
