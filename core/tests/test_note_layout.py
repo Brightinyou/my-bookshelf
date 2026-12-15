@@ -137,26 +137,35 @@ title: 책
 """
 
 
-class ChapterPageBreakTest(unittest.TestCase):
-    """Word 는 장마다 새 쪽에서 시작한다 (2026-12-15 연구자 요청)."""
-
-    def test_only_a_heading_followed_by_the_chapter_link_starts_a_chapter(self):
-        self.assertTrue(nl.starts_chapter("## 01. 첫 장", "> [[책 — 첫 장]]"))
-        self.assertTrue(nl.starts_chapter("## 머리말", "> 📄 [[책 — 머리말]]"))
-        self.assertFalse(nl.starts_chapter("## 개요", "첫 장 개요 줄글."))
-        self.assertFalse(nl.starts_chapter("## 핵심 인용", "> 인용문이다."))
-        self.assertFalse(nl.starts_chapter("### 1. 소제목", "> [[책 — 첫 장]]"))
+class PageNumberTest(unittest.TestCase):
+    """장마다 쪽을 나누지 않고, Word·한글 모두 쪽 번호를 이어서 매긴다 (2026-12-15 연구자 결정)."""
 
     @unittest.skipUnless(HAVE_DOCX, "python-docx 가 없는 환경")
-    def test_each_chapter_heading_breaks_the_page_and_nothing_else_does(self):
+    def test_word_flows_on_with_a_page_number_in_the_footer(self):
         from docx import Document
         from services import docx_export as dx
         with tempfile.TemporaryDirectory() as d:
-            pars = Document(str(dx.note_md_to_docx(CHAPTERS_MD, Path(d) / "c.docx"))).paragraphs
-        broken = [p.text for p in pars if p.paragraph_format.page_break_before]
-        self.assertEqual(broken, ["01. 첫 장", "02. 둘째 장"])
-        i = next(k for k, p in enumerate(pars) if p.text == "02. 둘째 장")
-        self.assertNotEqual(pars[i - 1].text, "")         # 쪽을 나누므로 앞에 빈 줄을 두지 않는다
+            doc = Document(str(dx.note_md_to_docx(CHAPTERS_MD, Path(d) / "c.docx")))
+        self.assertFalse([p.text for p in doc.paragraphs if p.paragraph_format.page_break_before])
+        self.assertEqual(len(doc.sections), 1)
+        self.assertEqual(doc.sections[0].footer._element.xml.count(" PAGE "), 1)
+
+    def test_hangul_has_exactly_one_page_number(self):
+        try:
+            import hwpx  # noqa: F401
+        except ImportError:
+            self.skipTest("python-hwpx 가 없는 환경")
+        import re
+        import zipfile
+        from services import hwpx_export as hx
+        with tempfile.TemporaryDirectory() as d:
+            with zipfile.ZipFile(hx.note_md_to_hwpx(CHAPTERS_MD, Path(d) / "c.hwpx")) as z:
+                xml = z.read("Contents/section0.xml").decode("utf-8")
+        self.assertNotIn("<hp:pageNum", xml)
+        for footer in re.findall(r"<hp:footer .*?</hp:footer>", xml, re.S):
+            self.assertEqual(footer.count('numType="PAGE"'), 1)
+        self.assertIn("<hp:footer ", xml)
+        self.assertNotIn('<hp:p pageBreak="1"', xml)
 
 
 if __name__ == "__main__":

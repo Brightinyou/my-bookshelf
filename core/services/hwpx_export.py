@@ -122,6 +122,20 @@ def _blank_line(doc) -> None:
 from services.note_layout import blank_after_heading, blank_before, line_kind as _line_kind, repeats_title  # noqa: E402
 
 
+def _add_page_number(doc) -> None:
+    """아래쪽 가운데에 쪽 번호 — 처음부터 끝까지 이어서 센다 (2026-12-15 연구자 결정).
+
+    python-hwpx 는 바닥글 번호(autoNum)와 «쪽 번호 매기기»(pageNum)를 함께 넣는다. 둘 다 두면
+    번호가 두 번 나올 수 있어 바닥글 번호만 남긴다."""
+    doc.page.set_page_number(align="CENTER", position="BOTTOM_CENTER")
+    section = doc.sections[0]
+    for parent in list(section.element.iter()):
+        for child in list(parent):
+            if str(child.tag).endswith("}ctrl") and any(str(x.tag).endswith("}pageNum") for x in child):
+                parent.remove(child)
+    section.mark_dirty()
+
+
 def _add_inline(paragraph, text: str) -> None:
     """**굵게** 정도만 처리한 인라인 런 추가."""
     for seg in re.split(r"(\*\*[^*]+\*\*)", text):
@@ -235,7 +249,9 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
             prev = "heading"
             # 제목 다음이 줄글이면 한 줄 띄고 시작한다(키워드·목록·표·인용은 바로 붙인다).
             _nxt = next((x for x in lines[i:] if x.strip()), "")
-            if blank_after_heading(_nxt):
+            if _di.MARK_RE.match(_nxt.strip()):        # 제목만 쪽 끝에 남지 않게 그림과 함께 넘긴다
+                doc.styles.apply_paragraph_format(paragraph_index=len(doc.paragraphs) - 1, keep_with_next=True)
+            elif blank_after_heading(_nxt):
                 _blank_line(doc)
                 prev = "blank"
             continue
@@ -272,6 +288,7 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         i += 1
         prev = "prose"
 
+    _add_page_number(doc)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     _clear_outline_numbers(doc)
     doc.save_to_path(str(out_path))

@@ -95,6 +95,29 @@ _HEADING_PT = 13
 _BODY_PT = 10
 
 
+def _add_page_number(doc) -> None:
+    """아래쪽 가운데에 쪽 번호 — 장마다 쪽을 나누지 않고 처음부터 끝까지 이어서 센다
+    (2026-12-15 연구자 결정)."""
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Pt
+    par = doc.sections[0].footer.paragraphs[0]
+    par.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    for kind, text in (("begin", ""), ("", "PAGE"), ("separate", ""), (None, "1"), ("end", "")):
+        run = par.add_run(text if kind is None else "")
+        run.font.size = Pt(_BODY_PT)
+        if kind:
+            el = OxmlElement("w:fldChar")
+            el.set(qn("w:fldCharType"), kind)
+            run._r.append(el)
+        elif kind == "":
+            el = OxmlElement("w:instrText")
+            el.set(qn("xml:space"), "preserve")
+            el.text = f" {text} "
+            run._r.append(el)
+
+
 def _add_inline(paragraph, text: str) -> None:
     """**굵게** 정도만 처리한 인라인 런 추가."""
     for i, seg in enumerate(re.split(r"(\*\*[^*]+\*\*)", text)):
@@ -113,8 +136,7 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Pt, RGBColor
-    from services.note_layout import (blank_after_heading, blank_before, line_kind, repeats_title,
-                                      starts_chapter)
+    from services.note_layout import blank_after_heading, blank_before, line_kind, repeats_title
 
     doc = Document()
     doc.styles["Normal"].font.size = Pt(_BODY_PT)       # 본문 10pt — 한글 출력과 같게
@@ -192,10 +214,7 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         if kind == "bib":           # 옵시디언 노트용 저자 줄 — 위에서 이미 만들었다
             i += 1
             continue
-        # 장(章)은 새 쪽에서 시작한다 — 앞에 빈 줄을 두지 않고 쪽을 나눈다.
-        _new_page = kind == "heading" and prev != "start" and \
-            starts_chapter(ln, next((x for x in lines[i + 1:] if x.strip()), ""))
-        if blank_before(kind, prev) and not _new_page:
+        if blank_before(kind, prev):
             _blank()
             prev = "blank"
         # 표(| ... |) — 연속 파이프 줄 묶기 (구분선 |---| 은 건너뜀)
@@ -230,12 +249,11 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
             level = min(len(h.group(1)), 4)
             _h = doc.add_heading(h.group(2), level=level)      # 스타일은 남긴다(목차·탐색 창)
             _heading_look(_h, _HEADING_PT)
-            if _new_page:
-                _h.paragraph_format.page_break_before = True
-                _h.paragraph_format.space_before = Pt(0)
             i += 1
             prev = "heading"
-            if blank_after_heading(next((x for x in lines[i:] if x.strip()), "")):
+            _nxt = next((x for x in lines[i:] if x.strip()), "")
+            # 그림 앞에는 빈 줄을 두지 않는다 — 제목만 쪽 끝에 남지 않게(제목 스타일이 다음 문단과 함께 간다)
+            if blank_after_heading(_nxt) and not _di.MARK_RE.match(_nxt.strip()):
                 _blank()
                 prev = "blank"
             continue
@@ -267,6 +285,7 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         i += 1
         prev = "prose"
 
+    _add_page_number(doc)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out_path))
     _add_font_fallback_chain(out_path)
