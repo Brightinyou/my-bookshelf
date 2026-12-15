@@ -131,6 +131,16 @@ class HwpxFormatTest(unittest.TestCase):
         self.assertEqual(self.rows[i - 1]["text"], "")
         self.assertEqual(self.rows[i]["chars"][0], (10, True, False))       # «요약:» 만 굵게
 
+    def test_obsidian_author_line_is_not_repeated_in_the_body(self):
+        from services import hwpx_export as hx, note_layout as nl
+        md = MD.replace("# 기술과 창세기 서두\n", "# 기술과 창세기 서두\n\n" + nl.bib_line("자크 엘륄") + "\n", 1)
+        out = Path(self.tmp.name) / "bib.hwpx"
+        hx.note_md_to_hwpx(md, out)
+        with zipfile.ZipFile(out) as z:
+            sec = z.read("Contents/section0.xml").decode("utf-8")
+        self.assertEqual(sec.count("자크 엘륄"), 1)
+        self.assertNotIn("div align", sec)
+
     def test_no_paragraph_without_a_run(self):
         self.assertTrue(all(r["runs"] >= 1 for r in self.rows))
 

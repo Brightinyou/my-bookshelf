@@ -119,22 +119,7 @@ def _blank_line(doc) -> None:
     _apply_spacing(doc)
 
 
-def _line_kind(ln: str) -> str:
-    """한 줄이 무엇으로 바뀌는지 — 빈 줄을 어디에 넣을지 정하는 데 쓴다."""
-    t = ln.strip()
-    if not t:
-        return "empty"
-    if t.startswith("|"):
-        return "table"
-    if re.match(r"^#{1,6}\s+\S", t):
-        return "heading"
-    if t.startswith(">"):
-        return "quote"
-    if t.startswith("#"):
-        return "tag"
-    if re.match(r"^[-*]\s+", t):
-        return "bullet"
-    return "prose"
+from services.note_layout import blank_after_heading, blank_before, line_kind as _line_kind  # noqa: E402
 
 
 def _add_inline(paragraph, text: str) -> None:
@@ -170,7 +155,7 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
     fm.update(meta or {})
     body = _strip_emoji(body)
 
-    title = _strip_emoji(fm.get("title") or (meta or {}).get("title") or "")
+    title = _strip_emoji(fm.get("work_title") or fm.get("title") or (meta or {}).get("title") or "")
     if title:
         # add_heading()이 아니라 일반 문단 + 큰 굵은 글자로 — add_heading을 쓰면 본문의
         # 첫 "# " 헤딩(레벨 1)과 개요 번호를 공유해 "1. 제목" 다음이 "2. 첫 헤딩"으로
@@ -199,10 +184,12 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
             i += 1
             continue
         kind = _line_kind(ln)
+        if kind == "bib":           # 옵시디언 노트용 저자 줄 — 위에서 이미 만들었다
+            i += 1
+            continue
         # 제목류 앞에는 빈 줄 — 문서 첫머리이거나 제목이 잇달아 올 때는 넣지 않는다.
         # 키워드 줄 묶음이 끝나고 줄글(«요약: …»)이 이어질 때도 한 줄 띈다.
-        if (kind == "heading" and prev not in ("start", "heading", "blank")) or \
-                (kind == "prose" and prev == "tag"):
+        if blank_before(kind, prev):
             _blank_line(doc)
             prev = "blank"
         # 표(| ... |) — 연속 파이프 줄 묶기 (구분선 |---| 은 건너뜀)
@@ -231,7 +218,7 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
             prev = "heading"
             # 제목 다음이 줄글이면 한 줄 띄고 시작한다(키워드·목록·표·인용은 바로 붙인다).
             _nxt = next((x for x in lines[i:] if x.strip()), "")
-            if _line_kind(_nxt) == "prose":
+            if blank_after_heading(_nxt):
                 _blank_line(doc)
                 prev = "blank"
             continue
