@@ -103,8 +103,16 @@ class Pipeline(unittest.TestCase):
                 with zipfile.ZipFile(out) as z:
                     xml = "".join(z.read(n).decode("utf-8") for n in z.namelist()
                                   if n.endswith(("document.xml", "section0.xml")))
-                self.assertIn("크리스천 디커플링 → 교회 소속의 약화", xml)
                 self.assertNotIn("classDef", xml)
+                # 한글 글꼴이 있으면 그림으로, 없으면 화살표 글 목록으로 들어간다
+                # (2026-12-15 — services/diagram_image, tests/test_diagram_image.py).
+                from services import diagram_image
+                if diagram_image.find_font():
+                    with zipfile.ZipFile(out) as z:
+                        self.assertTrue(any(n.lower().endswith(".png") and "Prv" not in n for n in z.namelist()))
+                    self.assertNotIn("크리스천 디커플링 → 교회 소속의 약화", xml)
+                else:
+                    self.assertIn("크리스천 디커플링 → 교회 소속의 약화", xml)
 
     def test_retrofit_keeps_diagram(self):
         body = diagram.insert(BODY.replace("본문.", "본문 문장. " * 150), diagram.to_mermaid(DATA))
