@@ -502,9 +502,16 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
         lines.append(f"published: {_published}")
     if _publisher:
         lines.append(f'publisher: "{_publisher.replace(chr(34), chr(39))}"')
+    # 제목 아래에 저자 줄을 보이게 둔다 — «자크 엘륄(Jacques Ellul) · 1984 · 출판사», 오른쪽
+    # (2026-12-15 연구자 요청: 옵시디언·Word 에서도 한글 출력처럼). 머리말(속성)에만 있으면
+    # 읽기 화면에서 저자가 보이지 않는다.
+    from services import note_layout as _nl
+    _bib_line = _nl.bib_line(author, _published, _publisher)
     lines += [
         f"model: {model}", f"generated: {today}", "---", "",
-        f"# {stem}", "", intro, "", f"**요약:** {summ}", "",
+        f"# {stem}", "",
+    ] + ([_bib_line, ""] if _bib_line else []) + [
+        intro, "", f"**요약:** {summ}", "",
     ]
 
     # 챕터 목차 (개별 노트 있으면 ✅, 없으면 📄)
