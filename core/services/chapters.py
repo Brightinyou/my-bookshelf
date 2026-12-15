@@ -610,6 +610,7 @@ def summarize_book_overview(ws_name: str, stem: str) -> tuple[bool, str]:
         import chapter_wiki as _cw
     except ImportError:
         return False, "chapter_wiki 임포트 실패"
+    from services import numbering       # numbering 이 이 모듈을 불러오므로 여기서
     ch_dir = chapters_dir(ws_name, stem)
     sections = []
     for i, jf in enumerate(list_summary_files(ch_dir), 1):
@@ -617,9 +618,12 @@ def summarize_book_overview(ws_name: str, stem: str) -> tuple[bool, str]:
         if d is None:
             continue
         title = _re.sub(r"^\d+_", "", jf.stem.replace("_wiki", ""))
-        sections.append({"idx": i, "title": title, "summary": d.get("summary", "")})
+        sections.append({"idx": i, "title": title, "summary": d.get("summary", ""),
+                         "file_no": numbering.file_number(jf.stem)})
     if not sections:
         return False, "장별 요약 없음 — 챕터 요약을 먼저 실행하세요"
+    for s, head in zip(sections, numbering.headings([(s["file_no"], s["title"]) for s in sections])):
+        s["head"] = head
     # 서지 정보(저자·출판사·출판일) 추출용 — 표제지·판권면은 분할 전 '원본 전체 txt'
     # 앞·뒤에 있으므로 그것을 우선 사용하고, 없으면 첫/끝 챕터 txt로 폴백한다.
     head_text = ""
@@ -698,6 +702,8 @@ def summarize_one_chapter(ch_path: Path, book_stem: str) -> tuple[bool, str]:
             keys = ", ".join(sorted(map(str, data.keys()))) or "없음"
             raise RuntimeError(f"요약 응답 필드 부족(summary/body 없음, keys={keys})")
         author = (data.get("author") or "").strip() or _author_from_stem(book_stem)
+        from services import numbering
+        numbering.save_translated_title(ch_path, data.get("title_tr"))
         (ch_path.with_name(ch_path.stem + "_wiki.md")).write_text(
             _format_summary_md(book_stem, chap_title, data["summary"], data["body"], author),
             encoding="utf-8",

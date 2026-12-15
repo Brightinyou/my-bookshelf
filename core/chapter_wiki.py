@@ -801,6 +801,7 @@ CHAPTER_PROMPT = """당신은 신학·인문학 학술 사서입니다. 아래�
 {{
   "summary": "이 장의 핵심 주장·결론을 2~3문장으로, 원문의 화자·유보·질문 형식이 중요하면 보존하여 서술",
   "author": "책의 저자 이름(본문·서지에서 확인될 때만. 확실치 않으면 빈 문자열)",
+  "title_tr": "장 제목이 {tgt}가 아니면 제목만 {tgt}로 옮긴 것(번호·원어 병기·설명 없이, 본문의 용어와 같은 말로). 이미 {tgt}이면 빈 문자열",
   "body": "## {h_overview}\\n(이 장의 핵심 문제의식에서 출발해 어떤 주장을 거쳐 어떤 결론에 이르는지 {sent_ov}문장. 원문의 화자·질문·유보가 중요하면 보존하고, 원문 밖의 해석을 더하지 않는다.)\\n\\n## {h_main}\\n### (소제목 {n_sub}개 안팎)\\n(⭐ 분량 목표: '주요 내용' 전체를 원문(약 {src_chars}자)의 약 {pct}%인 약 {target_chars}자 분량으로 쓴다. 각 소제목은 대략 {per_sub}자 안팎으로, 원문에 실제 있는 개념 정의 → 논거·전제 → 근거·사례 → 결론 순서를 보존한다. 소제목은 원문의 절 구조와 각 절의 분량 비율을 따라 장 끝까지 고르게 배분한다(뒷부분 압축 금지). 원문에 없는 함의·평가·정책·배경 설명으로 분량을 채우지 말 것. 원문에 없는 내용을 쓸 바에는 더 짧게 쓸 것.)\\n\\n## {h_quotes}\\n| {c_topic} | {c_quote} |\\n|---|---|\\n\\n## {h_keywords}\\n(이 장에서 실제로 설명되거나 반복되는 핵심 개념 {n_kw}개만. 한 줄에 하나씩 '#키워드 — 원문 범위의 개념 해설 1문장' 형식. 원문에 없는 정의·효과를 더하지 말 것. 키워드는 공백 없는 {tgt}, 원어는 원문에 있을 때만 해설 쪽에 병기.)"{diagram_field}
 }}
 
@@ -878,7 +879,7 @@ OVERVIEW_PROMPT = """다음은 책 『{book}』를 장별로 요약한 것입니
 
 def generate_overview(book, sections, head_text=""):
     intro_sent = _length_params(0)["intro_sent"]   # 책 개요 문장수도 pct에 연동
-    secs = "\n".join(f"{s['idx']}. {s['title']}: {s['summary']}" for s in sections)
+    secs = "\n".join(f"{s.get('head') or s['title']}: {s['summary']}" for s in sections)
     try:
         ov = _gen_json(OVERVIEW_PROMPT.format(
             book=book, secs=secs, intro_sent=intro_sent,
@@ -932,13 +933,13 @@ def chapter_note_md(book, stem, s, cat, ov=None, source_meta=None):
           + _source_frontmatter(ov, source_meta)
           + f"model: {llm.wiki_provider_model()[1]}\n" f"generated: {today}\n" "---\n\n")
     src = gw.make_filename(stem)[:-3]
-    return (fm + f"# {s['idx']:02d}. {s['title']}\n\n" + s["body"].strip()
+    return (fm + f"# {s['head']}\n\n" + s["body"].strip()
             + f"\n\n## 출처\n- 책 허브: [[{src}]]\n")
 
 def build_links_block(stem, items):
     out = [LINK_HEADER, ""]
-    for idx, title, fname, summary in items:
-        out.append(f"### {idx:02d}. {title}")
+    for head, fname, summary in items:
+        out.append(f"### {head}")
         if summary:
             out.append(summary)
         out.append(f"→ [[{stem}/{fname[:-3]}|전문 보기]]")
@@ -971,7 +972,7 @@ def inline_a_note(book, cat, ov, sections, source_meta=None):
           + f"model: {llm.wiki_provider_model()[1]}\n" f"generated: {today}\n" "mode: chapter(A)\n" "---\n\n")
     parts = [fm + f"# {book}\n", "## 책 개요", gw.nfc(ov.get("intro", "")).strip(), ""]
     for s in sections:
-        parts.append(f"## {s['idx']:02d}. {s['title']}")
+        parts.append(f"## {s['head']}")
         parts.append(_demote(s["body"].strip()))
         parts.append("")
     return "\n".join(parts)
@@ -1032,13 +1033,16 @@ def process_book(stem, mode="auto", txt_path=None):
             # 노트가 책 전체 개요까지 오염시킨다.
             print(f"      ↳ 건너뜀: {d['skipped']}", flush=True)
             continue
-        sections.append({"idx": i, "hint": ct, "title": title,
+        sections.append({"idx": i, "hint": ct, "title": title, "title_tr": str(d.get("title_tr") or ""),
                          "summary": gw.nfc(d.get("summary", "")), "body": gw.nfc(d.get("body", ""))})
     if not sections:
         # 전부 건너뛴 경우 — 원문이 비어 있는 책이다. 개요를 부르면 «내용 없음»
         # 노트가 만들어지므로 여기서 멈춘다.
         print(f"   ⚠️ {book}: 요약할 본문이 없다 — 노트를 만들지 않는다", flush=True)
         return {"mode": mode, "chapters": 0, "cat": "", "error": "본문이 비어 있어 요약하지 않았습니다."}
+    from services import numbering
+    for s, head in zip(sections, numbering.headings([(s["idx"], s["title"]) for s in sections])):
+        s["head"] = numbering.bilingual(head, s["title_tr"])        # 머리말류는 번호 없이, 1장이 01 (2026-12-15)
     ov = generate_overview(book, sections)
     cat = (ov.get("category") or "기타").split("|")[0].strip()
     source_meta = smeta.pdf_dates_for_txt(txt) if txt else {}
@@ -1055,7 +1059,7 @@ def process_book(stem, mode="auto", txt_path=None):
     for s in sections:
         fn = _chap_filename(s["idx"], s["title"])
         (bookdir / fn).write_text(chapter_note_md(book, book, s, cat, ov, source_meta), encoding="utf-8")
-        items.append((s["idx"], s["title"], fn, s["summary"]))
+        items.append((s["head"], fn, s["summary"]))
     if mode == "add":
         if not a_path.exists():
             raise RuntimeError(f"A 노트 없음: {a_path} (먼저 A 생성)")

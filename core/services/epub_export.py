@@ -18,6 +18,7 @@ import config as cfg
 from services.common import append_log
 from services.translate import DERIVED_SUFFIXES as _DERIVED, find_translation
 from services.chapters import _author_from_stem, chapters_dir, diagnose_split
+from services.numbering import bilingual, translated_title
 
 
 def set_epub_dir(path_str: str) -> None:
@@ -601,18 +602,9 @@ def build_epub_from_chapters(ws_name: str, stem: str, out_dir: Path,
     first_text = ""
     for i, ch_path in enumerate(chapters, 1):
         ch_title = re.sub(r"^\d+_", "", ch_path.stem)
-        # 본문이 번역돼 있으면(=_ko.txt 존재) 제목도 번역본을 우선 쓴다 — "번역제목 (원제)"
-        # 형태로, 번역 사이드카(_title_ko.txt, translate_one_chapter가 만듦)가 없으면
-        # 원제 그대로(2026-08-11 — 본문은 번역됐는데 제목만 영문으로 남던 문제 수정).
-        _ko_txt_path = find_translation(ch_path)
-        if _ko_txt_path:
-            # 사이드카 이름도 본문 번역본과 같은 언어 접미사를 쓴다.
-            _suf = _ko_txt_path.stem[len(ch_path.stem):]
-            _title_ko_path = ch_path.with_name(ch_path.stem + "_title" + _suf + ".txt")
-            if _title_ko_path.exists():
-                _ko_title = _title_ko_path.read_text(encoding="utf-8", errors="ignore").strip()
-                if _ko_title:
-                    ch_title = f"{_ko_title} ({ch_title})"
+        # 원서는 «원제 (번역 제목)»으로 쓴다 (2026-12-15 연구자 요청 — 예전에는 거꾸로였다).
+        # 번역 제목은 번역·요약 단계가 남긴 것을 쓰고, 없으면 원제 그대로다.
+        ch_title = bilingual(ch_title, translated_title(ch_path))
         _prefix = f"챕터 {i}/{len(chapters)} — {ch_title} · "
         if progress_cb:
             progress_cb(f"{_prefix}본문 읽는 중")

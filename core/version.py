@@ -1,2 +1,2 @@
-APP_VERSION = "v1.6.0"
+APP_VERSION = "v1.6.1"
 APP_VERSION_NUMBER = APP_VERSION.removeprefix("v")

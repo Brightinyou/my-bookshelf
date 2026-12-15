@@ -17,6 +17,7 @@ from services.chapters import (
     load_overview_file, load_summary_file, summarize_book_overview,
 )
 from services.common import append_log, open_path
+from services import numbering
 
 WIKI_DIR      = cfg.WIKI_DIR
 RAW_DIR       = cfg.RAW_DIR
@@ -402,7 +403,8 @@ def build_single_chapter_wiki(ws_name: str, stem: str, summary_path: Path, wiki_
         "---", f"title: {note_title}", f"book: {stem}",
         f"chapter: {ch_title}", f"model: {model}",
         f"generated: {today}", "---", "",
-        f"# {ch_title}",
+        "# " + numbering.bilingual(ch_title, numbering.translated_title(
+            json_path.with_name(_re.sub(r"_wiki$", "", json_path.stem) + ".txt"))),
         f"> ← {book_link}" + (f"  |  {nav}" if nav else ""), "",
         f"**요약:** {summ}", "", body, "",
         "---",
@@ -447,11 +449,14 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
         if d is None:
             continue
         title = _re.sub(r"^\d+_", "", jf.stem.replace("_wiki", ""))
-        sections.append({"idx": i, "title": title,
+        sections.append({"idx": i, "title": title, "file_no": numbering.file_number(jf.stem),
+                         "title_tr": numbering.translated_title(jf.with_name(_re.sub(r"_wiki$", "", jf.stem) + ".txt")),
                          "summary": d.get("summary", ""),
                          "body": d.get("body", "")})
     if not sections:
         return False, "유효한 요약 없음"
+    for s, head in zip(sections, numbering.headings([(s["file_no"], s["title"]) for s in sections])):
+        s["head"] = numbering.bilingual(head, s["title_tr"])        # 머리말류는 번호 없이, 1장이 01 (2026-12-15)
     # 책 전체요약: _overview.md가 있으면 그대로 사용 (요약 단계에서 생성·수정한
     # 것을 존중 — 2026-07-07). 없으면 즉석 생성 후 편집 가능하게 저장해 둔다.
     ov_file = find_overview_file(ws_name, stem)
@@ -514,7 +519,7 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
         if exists:
             # 개별 노트 이미 있음 → 링크와 한 줄 요약만 (중복 방지)
             lines += [
-                f"## {s['idx']:02d}. {s['title']}",
+                f"## {s['head']}",
                 f"> 📄 {ch_note_link}",
                 "",
                 s["summary"], "",
@@ -522,7 +527,7 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
         else:
             # 개별 노트 없음 → 요약+본문 인라인 포함
             lines += [
-                f"## {s['idx']:02d}. {s['title']}",
+                f"## {s['head']}",
                 f"> {ch_note_link}",
                 "",
                 s["summary"], "",
