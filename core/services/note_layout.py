@@ -52,3 +52,11 @@ def blank_before(kind: str, prev: str) -> bool:
 def blank_after_heading(next_line: str) -> bool:
     """제목 다음이 줄글이면 한 줄 띄고 시작한다(키워드·목록·표·인용은 바로 붙인다)."""
     return line_kind(next_line) == "prose"
+
+
+def repeats_title(heading_text: str, *titles: str) -> bool:
+    """본문의 첫 제목(#)이 문서 제목을 되풀이하는가 — Word·한글에서는 맨 위 가운데 제목이
+    이미 있으므로 저자 줄 아래에 같은 제목을 또 쓰지 않는다 (2026-12-15 연구자 결정)."""
+    norm = lambda x: " ".join((x or "").split()).casefold()
+    h = norm(heading_text)
+    return bool(h) and any(h == norm(t) for t in titles if t)

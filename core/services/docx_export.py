@@ -113,7 +113,7 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Pt, RGBColor
-    from services.note_layout import blank_after_heading, blank_before, line_kind
+    from services.note_layout import blank_after_heading, blank_before, line_kind, repeats_title
 
     doc = Document()
     doc.styles["Normal"].font.size = Pt(_BODY_PT)       # 본문 10pt — 한글 출력과 같게
@@ -160,13 +160,15 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         _r.font.size = Pt(_BODY_PT)
         _set_ea_font(_r)
         _p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        _blank()
+    if title or _bib:
+        _blank()                    # 머리(제목·저자) 아래 한 줄 띄고 본문
 
     # ── 본문 라인 단위 변환 ──
     from services.diagram import flow_text
     lines = flow_text(body).splitlines()     # 도식은 화살표 글 목록으로 (2026-12-15)
     i = 0
     prev = "start"
+    _title_seen = False
     while i < len(lines):
         ln = lines[i].rstrip()
         if not ln.strip():
@@ -203,6 +205,11 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         # 헤딩
         h = re.match(r"^(#{1,6})\s+(.*)$", ln)
         if h:
+            # 맨 위 제목을 되풀이하는 첫 제목(#)은 쓰지 않는다.
+            if len(h.group(1)) == 1 and title and not _title_seen and repeats_title(h.group(2), title, fm.get("title", "")):
+                _title_seen = True
+                i += 1
+                continue
             level = min(len(h.group(1)), 4)
             _h = doc.add_heading(h.group(2), level=level)      # 스타일은 남긴다(목차·탐색 창)
             _heading_look(_h, _HEADING_PT)

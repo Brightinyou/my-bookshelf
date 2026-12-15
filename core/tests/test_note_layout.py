@@ -50,6 +50,12 @@ class BibLineTest(unittest.TestCase):
         self.assertEqual(nl.bib_line("", "", ""), "")    # 넣을 것이 없으면 줄도 없다
         self.assertEqual(nl.line_kind(BIB), "bib")
 
+    def test_only_a_first_heading_equal_to_the_title_counts_as_a_repeat(self):
+        self.assertTrue(nl.repeats_title("Technique and  the Opening", "technique and the opening"))
+        self.assertTrue(nl.repeats_title("파일이름_저자", "원래 제목", "파일이름_저자"))     # 예전 노트: 첫 제목이 파일 이름
+        self.assertFalse(nl.repeats_title("핵심 키워드", "원래 제목", "파일이름"))
+        self.assertFalse(nl.repeats_title("", "원래 제목"))
+
     def test_hub_note_builder_puts_it_under_the_title(self):
         src = (Path(nl.__file__).parent / "wiki.py").read_text(encoding="utf-8")
         self.assertIn("_nl.bib_line(author, _published, _publisher)", src)
@@ -91,7 +97,8 @@ class DocxLayoutTest(unittest.TestCase):
 
     def test_headings_are_13pt_bold_black(self):
         heads = [p for p in self.pars if p.style.name.startswith("Heading")]
-        self.assertEqual(len(heads), 4)
+        self.assertEqual(len(heads), 3)      # 본문 첫 제목(#)은 맨 위 제목과 같아 빠진다
+        self.assertEqual(sum(p.text == "기술과 창세기 서두" for p in self.pars), 1)
         for p in heads:
             r = p.runs[0]
             self.assertEqual((r.font.size.pt, r.bold, str(r.font.color.rgb)), (13.0, True, "000000"), p.text)

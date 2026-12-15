@@ -119,7 +119,7 @@ def _blank_line(doc) -> None:
     _apply_spacing(doc)
 
 
-from services.note_layout import blank_after_heading, blank_before, line_kind as _line_kind  # noqa: E402
+from services.note_layout import blank_after_heading, blank_before, line_kind as _line_kind, repeats_title  # noqa: E402
 
 
 def _add_inline(paragraph, text: str) -> None:
@@ -171,13 +171,15 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         # 기울임 없이 (2026-12-15 연구자 요청 — 한글 글꼴의 기울임은 억지로 눕힌 글자라 흉하다).
         _p.add_run(_bib)
         _apply_spacing(doc, alignment="right")
-        _blank_line(doc)
+    if title or _bib:
+        _blank_line(doc)            # 머리(제목·저자) 아래 한 줄 띄고 본문
 
     # ── 본문 라인 단위 변환 ──
     from services.diagram import flow_text
     lines = flow_text(body).splitlines()     # 도식은 화살표 글 목록으로 (2026-12-15)
     i = 0
     prev = "start"          # 바로 앞에 만든 것: start·heading·blank·table·quote·tag·bullet·prose
+    _title_seen = False
     while i < len(lines):
         ln = lines[i].rstrip()
         if not ln.strip():
@@ -212,6 +214,11 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         h = re.match(r"^(#{1,6})\s+(.*)$", ln)
         if h:
             _lvl = len(h.group(1))
+            # 맨 위 제목을 되풀이하는 첫 제목(#)은 쓰지 않는다.
+            if _lvl == 1 and title and not _title_seen and repeats_title(_strip_emoji(h.group(2)), title, fm.get("title", "")):
+                _title_seen = True
+                i += 1
+                continue
             doc.add_heading(h.group(2), level=_lvl, char_pr_id_ref=_heading_chars[_lvl])
             _apply_spacing(doc, spacing_before_pt=_HEADING_BEFORE_PT)
             i += 1
