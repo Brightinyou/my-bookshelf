@@ -2,7 +2,7 @@
 
 연구자가 한글에서 직접 고친 본(«수정_기술과 창세기 서두_자크 엘륄…hwpx»)을 기준으로 삼는다.
 원본 출력과 견주어 달라진 것만 여기 못 박는다:
-  · 제목 13pt 굵게 가운데 · 저자 줄 오른쪽, 그 아래 빈 줄
+  · 제목 13pt 굵게 가운데 · 저자 줄 오른쪽(기울임 없음), 그 아래 빈 줄
   · 제목류는 수준과 상관없이 13pt 굵게, 위 간격 4pt
   · 제목류 앞에 빈 줄, 제목 다음이 줄글이면 뒤에도 빈 줄
   · «#키워드 — 풀이» 줄은 굵게 하지 않는다
@@ -101,7 +101,7 @@ class HwpxFormatTest(unittest.TestCase):
 
     def test_author_line_is_right_aligned_then_a_blank_line(self):
         self.assertEqual((self.rows[1]["text"], self.rows[1]["align"], self.rows[1]["chars"]),
-                         ("자크 엘륄", "RIGHT", [(10, False, True)]))
+                         ("자크 엘륄", "RIGHT", [(10, False, False)]))      # 기울임 없음
         self.assertEqual(self.rows[2]["text"], "")
 
     def test_every_heading_is_13pt_bold_with_4pt_before(self):
