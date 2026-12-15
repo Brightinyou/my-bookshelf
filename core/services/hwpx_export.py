@@ -153,7 +153,8 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         _apply_spacing(doc)
 
     # ── 본문 라인 단위 변환 ──
-    lines = body.splitlines()
+    from services.diagram import flow_text
+    lines = flow_text(body).splitlines()     # 도식은 화살표 글 목록으로 (2026-12-15)
     i = 0
     while i < len(lines):
         ln = lines[i].rstrip()

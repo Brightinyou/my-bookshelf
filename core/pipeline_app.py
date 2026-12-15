@@ -83,6 +83,7 @@ from services.wiki import (
     auto_register_wiki_vault, check_wiki_orphans, ensure_obsidian_vault, list_obsidian_vaults,
     open_in_obsidian, open_wiki_vault, set_wiki_dir, wiki_generator_running,
 )
+from services.diagram import enabled as _diagram_enabled, flow_text
 from services.docx_export import build_docx_from_chapter_summaries, set_docx_dir
 from services.hwpx_export import build_hwpx_from_chapter_summaries, set_hwpx_dir
 from services.epub_export import (
@@ -3654,6 +3655,10 @@ def _wiki_len_cb(widget_key: str):
         pass
 
 
+def _wiki_diagram_cb(widget_key: str):
+    llm.set_pref("wiki_diagram", bool(st.session_state[widget_key]))
+
+
 def _render_wiki_length_slider(widget_key: str):
     """요약 분량 % 슬라이더 — 설정 탭·문서요약 탭 공용. pref_wiki_length_pct 공유.
     on_change가 먼저 커밋되므로 매 렌더에서 pref로 재동기화해도 사용자 조작을 되돌리지 않는다."""
@@ -3671,6 +3676,13 @@ def _render_wiki_length_slider(widget_key: str):
                "분량이 커질수록 요약이 길어져 출력 토큰 소비·API 비용이 늘어납니다 "
                "(원문을 보내는 입력 토큰은 분량과 무관하게 동일합니다). "
                "설정 탭과 문서요약 탭이 같은 값을 공유합니다."))
+    _dg_key = widget_key + "_diagram"
+    st.session_state[_dg_key] = _diagram_enabled()
+    st.toggle(
+        t("장마다 도식 넣기"), key=_dg_key, on_change=_wiki_diagram_cb, args=(_dg_key,),
+        help=t("장의 핵심 개념과 논증 흐름을 상자와 화살표로 그려 요약에 넣습니다. "
+               "Obsidian에서는 그림으로, Word·한글에서는 화살표 글 목록으로 나옵니다. "
+               "다음 요약부터 적용됩니다."))
 
 
 if _active_view == "4_summary":
@@ -4343,7 +4355,7 @@ if _active_view == "5_wiki":
                                         if _pv5.get("summary"):
                                             st.info(_pv5["summary"])
                                         if _pv5.get("body"):
-                                            st.markdown(_pv5["body"])
+                                            st.markdown(flow_text(_pv5["body"]))
                             else:
                                 _cj1.caption(f"⏳ {_cn5}")
         _b5c1, _b5c2 = st.columns(2)

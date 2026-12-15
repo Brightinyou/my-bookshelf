@@ -238,7 +238,7 @@ Work through the menu at the top from left to right. Add files by **dragging the
 | 1 | 📄 **Text** | Pulls the text out of your files. Scanned PDFs need a text layer (OCR). |
 | 2 | ✂️ **Chapter split** | Splits a book into chapters. |
 | 3 | 🌐 **Translation** | Translates foreign-language documents into your target language. Documents already in that language are skipped. |
-| 4 | 📝 **Summaries** | Writes a summary note for each chapter. |
+| 4 | 📝 **Summaries** | Writes a summary note for each chapter, with a **diagram** of its key concepts and argument (can be turned off). |
 | 5 | 📖 **Export** | Exports to Word · Hangul · e-book (EPUB) · Obsidian wiki — whichever you turn on. |
 
 - Each step starts with **[▶ Start]**. **[■ Stop]** finishes the item in progress and then stops.
@@ -300,7 +300,7 @@ sudo chown -R "$(whoami):staff" /Applications/MyBookshelf.app
 - This program turns documents **you have the right to use** into easier reading **for your own use**. It gives you **no right to share or distribute** the translations, summaries or e-books it makes.
 - **An EPUB contains the full original text**, not a summary. Keep it for personal use.
 - When you use an AI, the document's content is **sent to an external AI service**. Do not put in sensitive personal data or unpublished manuscripts.
-- AI translations and summaries **can be wrong.** Check them against the original before quoting or submitting them.
+- AI translations, summaries and diagrams **can be wrong.** Check them against the original before quoting or submitting them.
 
 <details>
 <summary><b>Full copyright and disclaimer</b></summary>

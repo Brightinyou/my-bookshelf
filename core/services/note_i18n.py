@@ -37,6 +37,12 @@ SECTIONS: dict[str, dict[str, str]] = {
         "it": "Contenuto principale", "pt": "Conteúdo principal",
         "nl": "Hoofdinhoud", "ru": "Основное содержание",
     },
+    "diagram": {
+        "ko": "한눈에 보기", "en": "At a Glance", "ja": "図解", "zh": "图解",
+        "de": "Auf einen Blick", "fr": "En un coup d’œil", "es": "De un vistazo",
+        "it": "In sintesi grafica", "pt": "Num relance", "nl": "In één oogopslag",
+        "ru": "Наглядная схема",
+    },
     "quotes": {
         "ko": "핵심 인용", "en": "Key Quotes", "ja": "主要引用", "zh": "核心引用",
         "de": "Schlüsselzitate", "fr": "Citations clés", "es": "Citas clave",

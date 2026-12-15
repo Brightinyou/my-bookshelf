@@ -796,12 +796,12 @@ CHAPTER_PROMPT = """당신은 신학·인문학 학술 사서입니다. 아래�
 - ⭐ 앞선 사상가의 개념(예: 후설의 지향성, 하이데거의 존재 이해)은 먼저 그 개념이 무엇인지 한 문장으로 소개한 뒤에 그에 대한 비판·변형을 서술한다.
 - OCR 노이즈·판권·목차 등 본문 외 요소 제외.
 - 인용은 이 장 본문에 실제로 있는 깨끗한 문장 {n_cite}개를 정확히 그대로(지어내기 금지).
-
+{diagram_rule}
 [출력] 아래 JSON으로만:
 {{
   "summary": "이 장의 핵심 주장·결론을 2~3문장으로, 원문의 화자·유보·질문 형식이 중요하면 보존하여 서술",
   "author": "책의 저자 이름(본문·서지에서 확인될 때만. 확실치 않으면 빈 문자열)",
-  "body": "## {h_overview}\\n(이 장의 핵심 문제의식에서 출발해 어떤 주장을 거쳐 어떤 결론에 이르는지 {sent_ov}문장. 원문의 화자·질문·유보가 중요하면 보존하고, 원문 밖의 해석을 더하지 않는다.)\\n\\n## {h_main}\\n### (소제목 {n_sub}개 안팎)\\n(⭐ 분량 목표: '주요 내용' 전체를 원문(약 {src_chars}자)의 약 {pct}%인 약 {target_chars}자 분량으로 쓴다. 각 소제목은 대략 {per_sub}자 안팎으로, 원문에 실제 있는 개념 정의 → 논거·전제 → 근거·사례 → 결론 순서를 보존한다. 소제목은 원문의 절 구조와 각 절의 분량 비율을 따라 장 끝까지 고르게 배분한다(뒷부분 압축 금지). 원문에 없는 함의·평가·정책·배경 설명으로 분량을 채우지 말 것. 원문에 없는 내용을 쓸 바에는 더 짧게 쓸 것.)\\n\\n## {h_quotes}\\n| {c_topic} | {c_quote} |\\n|---|---|\\n\\n## {h_keywords}\\n(이 장에서 실제로 설명되거나 반복되는 핵심 개념 {n_kw}개만. 한 줄에 하나씩 '#키워드 — 원문 범위의 개념 해설 1문장' 형식. 원문에 없는 정의·효과를 더하지 말 것. 키워드는 공백 없는 {tgt}, 원어는 원문에 있을 때만 해설 쪽에 병기.)"
+  "body": "## {h_overview}\\n(이 장의 핵심 문제의식에서 출발해 어떤 주장을 거쳐 어떤 결론에 이르는지 {sent_ov}문장. 원문의 화자·질문·유보가 중요하면 보존하고, 원문 밖의 해석을 더하지 않는다.)\\n\\n## {h_main}\\n### (소제목 {n_sub}개 안팎)\\n(⭐ 분량 목표: '주요 내용' 전체를 원문(약 {src_chars}자)의 약 {pct}%인 약 {target_chars}자 분량으로 쓴다. 각 소제목은 대략 {per_sub}자 안팎으로, 원문에 실제 있는 개념 정의 → 논거·전제 → 근거·사례 → 결론 순서를 보존한다. 소제목은 원문의 절 구조와 각 절의 분량 비율을 따라 장 끝까지 고르게 배분한다(뒷부분 압축 금지). 원문에 없는 함의·평가·정책·배경 설명으로 분량을 채우지 말 것. 원문에 없는 내용을 쓸 바에는 더 짧게 쓸 것.)\\n\\n## {h_quotes}\\n| {c_topic} | {c_quote} |\\n|---|---|\\n\\n## {h_keywords}\\n(이 장에서 실제로 설명되거나 반복되는 핵심 개념 {n_kw}개만. 한 줄에 하나씩 '#키워드 — 원문 범위의 개념 해설 1문장' 형식. 원문에 없는 정의·효과를 더하지 말 것. 키워드는 공백 없는 {tgt}, 원어는 원문에 있을 때만 해설 쪽에 병기.)"{diagram_field}
 }}
 
 ===장 전문===
@@ -835,11 +835,15 @@ def generate_chapter(book, chap_title, chap_text):
     eff = min(len(chap_text), max_in)                       # 모델이 실제로 보는 분량
     p = _length_params(eff)
     g = _glossary()
+    from services import diagram
+    draw = diagram.enabled()
     data = _gen_json(CHAPTER_PROMPT.format(
         book=book, chapter=chap_title, text=chap_text[:max_in],
         n_sub=p["n_sub"], n_cite=p["n_cite"], src_chars=eff, pct=p["pct"],
         target_chars=p["target"], per_sub=p["per_sub"],
         sent_ov=p["sent_ov"], n_kw=p["n_kw"],
+        diagram_rule=diagram.PROMPT_RULE if draw else "",
+        diagram_field=diagram.PROMPT_FIELD if draw else "",
         gloss_hint=gloss.hint_for(chap_text[:max_in], g), **_lang_rules()), p["max_out"],
         provider=prov, model=model)
     if data.get("body") and g:
@@ -850,6 +854,8 @@ def generate_chapter(book, chap_title, chap_text):
         data["body"], _, n_over = gw.rebuild_citations(data["body"], chap_text, [], chap_title, target=p["n_cite"])
         if n_over:
             print(f"      ↳ 인용 {n_over}개는 길이/총량 상한으로 제외", flush=True)
+        if draw:
+            data["body"] = diagram.insert(data["body"], diagram.to_mermaid(data.get("diagram")))
     return data
 
 OVERVIEW_PROMPT = """다음은 책 『{book}』를 장별로 요약한 것입니다. 이를 바탕으로 책 전체 개요를 쓰세요.
