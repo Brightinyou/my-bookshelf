@@ -139,7 +139,7 @@ class HwpxFormatTest(unittest.TestCase):
         hx.note_md_to_hwpx(md, out)
         with zipfile.ZipFile(out) as z:
             sec = z.read("Contents/section0.xml").decode("utf-8")
-        self.assertEqual(sec.count("자크 엘륄"), 1)
+        self.assertEqual(sec.count("자크 엘륄"), 2)      # 저자 줄 하나, 속성 표 하나
         self.assertNotIn("div align", sec)
 
     def test_no_paragraph_without_a_run(self):

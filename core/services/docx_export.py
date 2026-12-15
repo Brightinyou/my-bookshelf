@@ -96,7 +96,7 @@ _BODY_PT = 10
 
 
 def _add_page_number(doc) -> None:
-    """아래쪽 가운데에 쪽 번호 — 장마다 쪽을 나누지 않고 처음부터 끝까지 이어서 센다
+    """아래쪽 가운데에 «- 1 -» 꼴 쪽 번호 — 장마다 쪽을 나누지 않고 처음부터 끝까지 이어서 센다
     (2026-12-15 연구자 결정)."""
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.oxml import OxmlElement
@@ -104,7 +104,7 @@ def _add_page_number(doc) -> None:
     from docx.shared import Pt
     par = doc.sections[0].footer.paragraphs[0]
     par.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    for kind, text in (("begin", ""), ("", "PAGE"), ("separate", ""), (None, "1"), ("end", "")):
+    for kind, text in ((None, "- "), ("begin", ""), ("", "PAGE"), ("separate", ""), (None, "1"), ("end", ""), (None, " -")):
         run = par.add_run(text if kind is None else "")
         run.font.size = Pt(_BODY_PT)
         if kind:
@@ -135,8 +135,8 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
     """마크다운 노트 문자열을 .docx로 변환해 out_path에 저장."""
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
-    from docx.shared import Pt, RGBColor
-    from services.note_layout import blank_after_heading, blank_before, line_kind, repeats_title
+    from docx.shared import Mm, Pt, RGBColor
+    from services.note_layout import blank_after_heading, blank_before, line_kind, properties, repeats_title
 
     doc = Document()
     doc.styles["Normal"].font.size = Pt(_BODY_PT)       # 본문 10pt — 한글 출력과 같게
@@ -185,11 +185,26 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         _p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     if title or _bib:
         _blank()                    # 머리(제목·저자) 아래 한 줄 띄고 본문
+    _props = properties(fm)
+    if len(_props) > 1:             # 옵시디언 노트의 속성 — 제목 하나뿐이면 표를 만들지 않는다
+        tbl = doc.add_table(rows=0, cols=2)
+        tbl.style = "Table Grid"
+        tbl.autofit = False
+        for _name, _value in _props:
+            row = tbl.add_row().cells
+            for _cell, _text, _mm, _b in ((row[0], _name, 28, True), (row[1], _value, 124, False)):
+                _cell.width = Mm(_mm)
+                _p = _cell.paragraphs[0]
+                _p.paragraph_format.space_after = Pt(0)
+                _r = _p.add_run(_text)
+                _r.bold = _b
+                _r.font.size = Pt(9)
+                _set_ea_font(_r)
+        _blank()
 
     # ── 본문 라인 단위 변환 ──
     # 도식은 그림으로 넣는다(2026-12-15 연구자 요청). 그리지 못한 것만 화살표 글 목록으로.
     import io
-    from docx.shared import Mm
     from services import diagram_image as _di
     from services.diagram import flow_text
     body, _diagrams = _di.extract(body)

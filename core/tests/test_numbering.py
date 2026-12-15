@@ -3,6 +3,7 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # noqa: E401
 import _isolation  # noqa: F401,E402
 import tempfile
+import unicodedata
 import unittest
 import zipfile
 from pathlib import Path
@@ -105,9 +106,20 @@ class Notes(unittest.TestCase):
                  mock.patch.object(cw, "generate_overview", return_value={"summary": "전체", "intro": "소개"}):
                 ok, msg = wiki.build_wiki_from_chapter_summaries("default", "책", wiki_dir=out)
             self.assertTrue(ok, msg)
+            self.assertIn("\nsource: 책.txt\n", Path(msg).read_text(encoding="utf-8"))       # 원본이 없으면 TXT 그대로
             heads = [ln for ln in Path(msg).read_text(encoding="utf-8").splitlines()
                      if ln in ("## 머리말", "## 01. 첫 장", "## 02. Das Ende (끝)", "## 부록")]
             self.assertEqual(heads, ["## 머리말", "## 01. 첫 장", "## 02. Das Ende (끝)", "## 부록"])
+
+    def test_source_is_the_original_file_not_the_converted_txt(self):
+        import source_metadata as smeta
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(cfg, "PDF_DIR", Path(d)):
+            self.assertEqual(smeta.original_name("책_저자"), "책_저자.txt")
+            (Path(d) / "책_저자.docx").write_bytes(b"x")
+            self.assertEqual(smeta.original_name("책_저자"), "책_저자.docx")
+            (Path(d) / "하위").mkdir()
+            (Path(d) / "하위" / unicodedata.normalize("NFD", "책_저자.pdf")).write_bytes(b"x")      # 맥에서 온 이름
+            self.assertEqual(smeta.original_name("책_저자"), "책_저자.pdf")
 
 
 if __name__ == "__main__":

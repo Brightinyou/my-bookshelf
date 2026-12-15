@@ -119,15 +119,15 @@ def _blank_line(doc) -> None:
     _apply_spacing(doc)
 
 
-from services.note_layout import blank_after_heading, blank_before, line_kind as _line_kind, repeats_title  # noqa: E402
+from services.note_layout import blank_after_heading, blank_before, line_kind as _line_kind, properties, repeats_title  # noqa: E402
 
 
 def _add_page_number(doc) -> None:
-    """아래쪽 가운데에 쪽 번호 — 처음부터 끝까지 이어서 센다 (2026-12-15 연구자 결정).
+    """아래쪽 가운데에 «- 1 -» 꼴 쪽 번호 — 처음부터 끝까지 이어서 센다 (2026-12-15 연구자 결정).
 
     python-hwpx 는 바닥글 번호(autoNum)와 «쪽 번호 매기기»(pageNum)를 함께 넣는다. 둘 다 두면
     번호가 두 번 나올 수 있어 바닥글 번호만 남긴다."""
-    doc.page.set_page_number(align="CENTER", position="BOTTOM_CENTER")
+    doc.page.set_page_number(align="CENTER", position="BOTTOM_CENTER", prefix="- ", suffix=" -")
     section = doc.sections[0]
     for parent in list(section.element.iter()):
         for child in list(parent):
@@ -187,6 +187,14 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         _apply_spacing(doc, alignment="right")
     if title or _bib:
         _blank_line(doc)            # 머리(제목·저자) 아래 한 줄 띄고 본문
+    _props = properties({k: _strip_emoji(v) for k, v in fm.items()})
+    if len(_props) > 1:             # 옵시디언 노트의 속성 — 제목 하나뿐이면 표를 만들지 않는다
+        _tbl = doc.add_table(len(_props), 2)
+        _tbl.set_column_widths([28, 122])
+        for _row, (_name, _value) in enumerate(_props):
+            _tbl.set_cell_text(_row, 0, _name)
+            _tbl.set_cell_text(_row, 1, _value)
+        _blank_line(doc)
 
     # ── 본문 라인 단위 변환 ──
     # 도식은 그림으로 넣는다(2026-12-15 연구자 요청). 그리지 못한 것만 화살표 글 목록으로.

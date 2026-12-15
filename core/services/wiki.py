@@ -498,13 +498,14 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
         fname = _gw.make_filename(_gw.nfc(f"{stem} — {title}"))
         return (_book_folder / fname).exists() or (_wdir / fname).exists()
 
+    import source_metadata as _smeta
     tags_str = json.dumps([cat], ensure_ascii=False) if cat and cat != "기타" else "[]"
     lines = [
         "---", f"title: {stem}",
     ] + ([f'work_title: "{shown_title.replace(chr(34), chr(39))}"'] if shown_title != stem else []) + [
         f"category: {cat}",
         f"tags: {tags_str}",
-        f"source: {stem}.txt",
+        f"source: {_smeta.original_name(stem)}",
     ]
     if author:
         lines.append(f"author: {author}")

@@ -23,6 +23,30 @@ def bib_line(author: str = "", published: str = "", publisher: str = "") -> str:
     return f'<div align="right">{text}</div>' if text else ""
 
 
+# 옵시디언 노트의 속성(머리말) → Word·한글의 표. 차례도 옵시디언과 같다 (2026-12-15 연구자 요청)
+_PROPERTIES = (("work_title", "제목", "Title"), ("title", "노트 이름", "Note name"), ("author", "저자", "Author"),
+               ("published", "출판일", "Published"), ("publisher", "출판사", "Publisher"),
+               ("category", "분류", "Category"), ("tags", "태그", "Tags"), ("source", "원본 파일", "Source file"),
+               ("model", "AI 모델", "AI model"), ("generated", "만든 날짜", "Created"))
+
+
+def properties(fm: dict) -> list[tuple[str, str]]:
+    """[(이름, 값)] — 값이 있는 것만. 이름은 화면 언어(한국어·영어)를 따른다."""
+    from services.i18n import get_lang
+    english = get_lang() == "en"
+    out = []
+    for key, ko, en in _PROPERTIES:
+        value = str(fm.get(key) or "").strip()
+        if key == "tags":
+            value = ", ".join(x.strip().strip("\"'") for x in value.strip("[]").split(",") if x.strip())
+        if not value or (key == "model" and value == "default"):
+            continue
+        if key == "title" and not fm.get("work_title"):
+            ko, en = "제목", "Title"              # 원래 제목을 모르면 노트 이름이 곧 제목이다
+        out.append((en if english else ko, value))
+    return out
+
+
 def line_kind(ln: str) -> str:
     """마크다운 한 줄이 무엇으로 바뀌는지 — 빈 줄을 어디에 넣을지 정하는 데 쓴다."""
     t = ln.strip()

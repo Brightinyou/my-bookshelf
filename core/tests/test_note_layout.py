@@ -149,6 +149,7 @@ class PageNumberTest(unittest.TestCase):
         self.assertFalse([p.text for p in doc.paragraphs if p.paragraph_format.page_break_before])
         self.assertEqual(len(doc.sections), 1)
         self.assertEqual(doc.sections[0].footer._element.xml.count(" PAGE "), 1)
+        self.assertEqual(doc.sections[0].footer.paragraphs[0].text, "- 1 -")
 
     def test_hangul_has_exactly_one_page_number(self):
         try:
@@ -164,8 +165,47 @@ class PageNumberTest(unittest.TestCase):
         self.assertNotIn("<hp:pageNum", xml)
         for footer in re.findall(r"<hp:footer .*?</hp:footer>", xml, re.S):
             self.assertEqual(footer.count('numType="PAGE"'), 1)
+            self.assertEqual(re.findall(r"<hp:t>([^<]*)</hp:t>", footer), ["- ", " -"])
         self.assertIn("<hp:footer ", xml)
         self.assertNotIn('<hp:p pageBreak="1"', xml)
+
+
+class PropertiesTest(unittest.TestCase):
+    """옵시디언 노트의 속성을 Word·한글에도 표로 넣는다 (2026-12-15 연구자 요청)."""
+    MD = ('---\ntitle: 파일이름_저자\nwork_title: "원래 제목"\ncategory: 신학자\ntags: ["신학자", "대리"]\nsource: 파일이름.txt\n'
+          'author: 도로테 죌레(Dorothee Sölle)\npublished: 1970\npublisher: "Stuttgart: Kreuz"\nmodel: default\n'
+          'generated: 2026-12-15\n---\n# 원래 제목\n\n본문이다.\n')
+    ROWS = [("제목", "원래 제목"), ("노트 이름", "파일이름_저자"), ("저자", "도로테 죌레(Dorothee Sölle)"), ("출판일", "1970"),
+            ("출판사", "Stuttgart: Kreuz"), ("분류", "신학자"), ("태그", "신학자, 대리"), ("원본 파일", "파일이름.txt"),
+            ("만든 날짜", "2026-12-15")]
+
+    def test_only_filled_properties_in_obsidian_order(self):
+        self.assertEqual(nl.properties({"title": "책", "tags": "[]", "model": "opus"}), [("제목", "책"), ("AI 모델", "opus")])
+
+    @unittest.skipUnless(HAVE_DOCX, "python-docx 가 없는 환경")
+    def test_word_table(self):
+        from docx import Document
+        from services import docx_export as dx
+        with tempfile.TemporaryDirectory() as d:
+            doc = Document(str(dx.note_md_to_docx(self.MD, Path(d) / "p.docx")))
+            bare = Document(str(dx.note_md_to_docx("---\ntitle: 책\n---\n글\n", Path(d) / "q.docx")))
+        self.assertEqual([tuple(c.text for c in r.cells) for r in doc.tables[0].rows], self.ROWS)
+        self.assertEqual(len(bare.tables), 0)
+
+    def test_hangul_table(self):
+        try:
+            import hwpx  # noqa: F401
+        except ImportError:
+            self.skipTest("python-hwpx 가 없는 환경")
+        import re
+        import zipfile
+        from services import hwpx_export as hx
+        with tempfile.TemporaryDirectory() as d:
+            with zipfile.ZipFile(hx.note_md_to_hwpx(self.MD, Path(d) / "p.hwpx")) as z:
+                xml = z.read("Contents/section0.xml").decode("utf-8")
+        table = re.search(r"<hp:tbl .*?</hp:tbl>", xml, re.S).group(0)
+        texts = re.findall(r"<hp:t>([^<]*)</hp:t>", table)
+        self.assertEqual(list(zip(texts[::2], texts[1::2])), self.ROWS)
 
 
 if __name__ == "__main__":

@@ -214,7 +214,7 @@ def write_note(data, txt_path):
           f"title: {title}\n"
           f"summary: {summ}\n"
           f"tags: {json.dumps(tags, ensure_ascii=False)}\n"
-          f"source: {nfc(txt_path.name)}\n"
+          f"source: {smeta.original_name(txt_path.stem)}\n"
           + smeta.frontmatter_lines({
               "published": nfc(data.get("published_date") or ""),
               "publisher": nfc(data.get("publisher") or ""),
