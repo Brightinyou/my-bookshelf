@@ -71,6 +71,21 @@ class WorkTitleTest(unittest.TestCase):
         prompt = (base.parent / "chapter_wiki.py").read_text(encoding="utf-8")
         self.assertIn("«원제({tgt} 번역)»", prompt)
 
+    def test_long_title_does_not_hide_the_lines_after_it(self):
+        """제목 줄이 길어도 저자·출판사·모델을 놓치지 않는다 (앞 400자만 보던 자리)."""
+        from services import author_name
+        from services.chapters import load_overview_file
+        with tempfile.TemporaryDirectory() as d:
+            ov = Path(d) / "책_전체요약.md"
+            ov.write_text("---\ntitle: " + "Long Title " * 18 + "\nbook: " + "긴 파일 이름 " * 24
+                          + "\nauthor: 자크 엘륄\ncategory: 신학자\npublished: 1984\npublisher: \"뉴욕: 어떤 출판사\""
+                          "\nmodel: opus\n---\n> **요약:** 요약\n\nauthor: 본문 줄\n", encoding="utf-8")
+            author_name._remember(ov, "자크 엘륄", "자크 엘륄(Jacques Ellul)")
+            got = load_overview_file(ov)
+            self.assertEqual((got["author"], got["category"], got["published_date"], got["publisher"], got["model"]),
+                             ("자크 엘륄(Jacques Ellul)", "신학자", "1984", "뉴욕: 어떤 출판사", "opus"))
+            self.assertIn("author: 본문 줄", ov.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

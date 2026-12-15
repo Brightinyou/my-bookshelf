@@ -582,17 +582,24 @@ def find_overview_file(ws_name: str, stem: str) -> Path | None:
     return legacy if legacy.exists() else None
 
 
+def frontmatter_end(text: str) -> int:
+    """머리말(--- … ---)이 끝나는 자리. 글자 수로 자르면 긴 제목 줄 뒤를 놓친다 (2026-12-15)."""
+    end = text.find("\n---", 3) if text.startswith("---") else -1
+    return end + 1 if end != -1 else min(len(text), 400)
+
+
 def load_overview_file(path: Path) -> dict | None:
     """_overview.md → {"category","author","summary","intro"}. 실패 시 None."""
     try:
         text = path.read_text(encoding="utf-8", errors="ignore")
-        m = _re.search(r"(?m)^category:\s*(.+)$", text[:400])
+        head = text[:frontmatter_end(text)]
+        m = _re.search(r"(?m)^category:\s*(.+)$", head)
         category = m.group(1).strip() if m else "기타"
-        ma = _re.search(r"(?m)^author:\s*(.+)$", text[:400])
-        mm = _re.search(r"(?m)^model:\s*(.+)$", text[:400])
-        mp = _re.search(r"(?m)^published:\s*(.+)$", text[:400])
-        mpub = _re.search(r"(?m)^publisher:\s*(.+)$", text[:400])
-        mt = _re.search(r"(?m)^title:\s*(.+)$", text[:600])
+        ma = _re.search(r"(?m)^author:\s*(.+)$", head)
+        mm = _re.search(r"(?m)^model:\s*(.+)$", head)
+        mp = _re.search(r"(?m)^published:\s*(.+)$", head)
+        mpub = _re.search(r"(?m)^publisher:\s*(.+)$", head)
+        mt = _re.search(r"(?m)^title:\s*(.+)$", head)
         summary, intro = parse_summary_md(text)
         if not (summary or intro):
             return None

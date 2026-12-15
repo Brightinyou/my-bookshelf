@@ -101,7 +101,9 @@ def _remember(ov_file: Path | None, author: str, full: str) -> None:
         return
     try:
         text = Path(ov_file).read_text(encoding="utf-8")
-        head, rest = text[:400], text[400:]
+        from services.chapters import frontmatter_end
+        cut = frontmatter_end(text)
+        head, rest = text[:cut], text[cut:]
         new_head, n = re.subn(r"(?m)^author:\s*" + re.escape(author) + r"\s*$", f"author: {full}", head, count=1)
         if n:
             Path(ov_file).write_text(new_head + rest, encoding="utf-8")

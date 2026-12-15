@@ -90,8 +90,9 @@ def _remember(ov_file: Path | None, title: str) -> None:
     if not ov_file or not Path(ov_file).exists():
         return
     try:
+        from services.chapters import frontmatter_end
         text = Path(ov_file).read_text(encoding="utf-8")
-        if not text.startswith("---\n") or re.search(r"(?m)^title:", text[:600]):
+        if not text.startswith("---\n") or re.search(r"(?m)^title:", text[:frontmatter_end(text)]):
             return
         Path(ov_file).write_text("---\n" + f"title: {title}\n" + text[4:], encoding="utf-8")
     except OSError:
