@@ -60,3 +60,13 @@ def repeats_title(heading_text: str, *titles: str) -> bool:
     norm = lambda x: " ".join((x or "").split()).casefold()
     h = norm(heading_text)
     return bool(h) and any(h == norm(t) for t in titles if t)
+
+
+def starts_chapter(heading_line: str, next_line: str) -> bool:
+    """이 제목이 한 장(章)의 시작인가 — 허브 노트는 장 제목(##) 바로 아래에 그 장 노트로
+    가는 링크 줄(«> [[…]]»)을 둔다. Word 에서는 장마다 새 쪽에서 시작한다
+    (2026-12-15 연구자 요청: 쪽이 구분되게)."""
+    if not re.match(r"^##\s+\S", heading_line.strip()):
+        return False
+    nxt = next_line.strip()
+    return nxt.startswith(">") and "[[" in nxt
