@@ -34,8 +34,17 @@ _BODY_SIZE_PT = 10
 # HWPX 기본 템플릿은 "개요 1"~"개요 10"이 번호매김만 다르고 글자 크기·굵기는
 # "바탕글"과 동일하다(char_pr_id_ref=0 공유, 실측 확인) — DOCX의 Heading 스타일과
 # 달리 시각적으로 구분이 안 된다. 레벨별 크기+굵게를 직접 지정해 위계를 준다.
-_TITLE_SIZE_PT = 20
-_HEADING_SIZES_PT = {1: 17, 2: 15, 3: 13, 4: 12, 5: 12, 6: 12}
+#
+# ★2026-12-15 연구자가 한글에서 직접 고친 본(«수정_기술과 창세기 서두…hwpx»)에 맞춘다.
+#   · 제목: 20pt 왼쪽 → 13pt 굵게 **가운데**
+#   · 저자·서지 줄: 기울임 10pt **오른쪽**, 그 아래 빈 줄 하나
+#   · 제목류(개요 1~6): 17/15/13pt → **모두 13pt 굵게**, 위 간격 10pt → 4pt
+#   · 제목류 **앞에 빈 줄**, 제목 다음이 줄글이면 **뒤에도 빈 줄**
+#   · «#키워드 — 풀이» 줄: 굵게 → 보통 글씨
+#   표·쪽 여백·줄 간격(160%)·문단 아래 간격(6pt)은 연구자가 손대지 않아 그대로 둔다.
+_TITLE_SIZE_PT = 13
+_HEADING_SIZES_PT = {1: 13, 2: 13, 3: 13, 4: 13, 5: 13, 6: 13}
+_HEADING_BEFORE_PT = 4.0
 
 # 이모지·픽토그램 — HWP 기본 글꼴은 컬러 이모지 글리프가 없어 흑백 대체 글리프로
 # 조악하게 나온다(실측 확인, 2026-08-09 피드백: "이모티콘도 성의없고"). Word는
@@ -103,6 +112,31 @@ def _apply_spacing(doc, **extra) -> None:
     doc.styles.apply_paragraph_format(paragraph_index=idx, spacing_after_pt=_PARA_SPACING_PT, **extra)
 
 
+def _blank_line(doc) -> None:
+    """빈 줄 하나 — 연구자가 제목류 앞뒤에 손으로 넣은 빈 문단과 같다.
+    글자 없는 런을 하나 둔다(한글이 저장한 빈 문단도 그렇다) — 런이 아예 없는 문단은 만들지 않는다."""
+    doc.add_paragraph(text="", include_run=True, style=_BODY_STYLE, inherit_style=False)
+    _apply_spacing(doc)
+
+
+def _line_kind(ln: str) -> str:
+    """한 줄이 무엇으로 바뀌는지 — 빈 줄을 어디에 넣을지 정하는 데 쓴다."""
+    t = ln.strip()
+    if not t:
+        return "empty"
+    if t.startswith("|"):
+        return "table"
+    if re.match(r"^#{1,6}\s+\S", t):
+        return "heading"
+    if t.startswith(">"):
+        return "quote"
+    if t.startswith("#"):
+        return "tag"
+    if re.match(r"^[-*]\s+", t):
+        return "bullet"
+    return "prose"
+
+
 def _add_inline(paragraph, text: str) -> None:
     """**굵게** 정도만 처리한 인라인 런 추가."""
     for seg in re.split(r"(\*\*[^*]+\*\*)", text):
@@ -143,24 +177,33 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         # 어긋난다(실측 확인). 제목은 번호 없이 크게만 보이면 된다.
         _p = _new_paragraph(doc)
         _p.add_run(title, bold=True, size=_TITLE_SIZE_PT)
-        _apply_spacing(doc, spacing_before_pt=4.0)
+        _apply_spacing(doc, spacing_before_pt=4.0, alignment="center")
     _bib = " · ".join(
         _strip_emoji(x) for x in [fm.get("author", ""), fm.get("published", ""), fm.get("publisher", "")] if x
     )
     if _bib:
         _p = _new_paragraph(doc)
         _p.add_run(_bib, italic=True, size=10)
-        _apply_spacing(doc)
+        _apply_spacing(doc, alignment="right")
+        _blank_line(doc)
 
     # ── 본문 라인 단위 변환 ──
     from services.diagram import flow_text
     lines = flow_text(body).splitlines()     # 도식은 화살표 글 목록으로 (2026-12-15)
     i = 0
+    prev = "start"          # 바로 앞에 만든 것: start·heading·blank·table·quote·tag·bullet·prose
     while i < len(lines):
         ln = lines[i].rstrip()
         if not ln.strip():
             i += 1
             continue
+        kind = _line_kind(ln)
+        # 제목류 앞에는 빈 줄 — 문서 첫머리이거나 제목이 잇달아 올 때는 넣지 않는다.
+        # 키워드 줄 묶음이 끝나고 줄글(«요약: …»)이 이어질 때도 한 줄 띈다.
+        if (kind == "heading" and prev not in ("start", "heading", "blank")) or \
+                (kind == "prose" and prev == "tag"):
+            _blank_line(doc)
+            prev = "blank"
         # 표(| ... |) — 연속 파이프 줄 묶기 (구분선 |---| 은 건너뜀)
         if ln.lstrip().startswith("|"):
             rows = []
@@ -175,14 +218,21 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
                 for r_idx, r in enumerate(rows):
                     for c_idx in range(ncol):
                         tbl.set_cell_text(r_idx, c_idx, r[c_idx] if c_idx < len(r) else "")
+            prev = "table"
             continue
         # 헤딩 (HWPX 개요는 1~10수준 — 마크다운 최대 6과 그대로 맞음)
         h = re.match(r"^(#{1,6})\s+(.*)$", ln)
         if h:
             _lvl = len(h.group(1))
             doc.add_heading(h.group(2), level=_lvl, char_pr_id_ref=_heading_chars[_lvl])
-            _apply_spacing(doc, spacing_before_pt=10.0)
+            _apply_spacing(doc, spacing_before_pt=_HEADING_BEFORE_PT)
             i += 1
+            prev = "heading"
+            # 제목 다음이 줄글이면 한 줄 띄고 시작한다(키워드·목록·표·인용은 바로 붙인다).
+            _nxt = next((x for x in lines[i:] if x.strip()), "")
+            if _line_kind(_nxt) == "prose":
+                _blank_line(doc)
+                prev = "blank"
             continue
         # 인용 — 왼쪽 들여쓰기로 구분 (HWPX엔 Word의 Intense Quote 같은 내장 스타일 없음)
         if ln.lstrip().startswith(">"):
@@ -190,13 +240,15 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
             _add_inline(_p, ln.lstrip()[1:].strip())
             _apply_spacing(doc, indent_left_mm=8.0)
             i += 1
+            prev = "quote"
             continue
         # 키워드 해시태그 줄 (#키워드 — 해설)
         if ln.lstrip().startswith("#") and not ln.lstrip().startswith("##"):
             _p = _new_paragraph(doc)
-            _p.add_run(ln.strip(), bold=True, size=_BODY_SIZE_PT)
+            _p.add_run(ln.strip())
             _apply_spacing(doc)
             i += 1
+            prev = "tag"
             continue
         # 불릿
         if re.match(r"^\s*[-*]\s+", ln):
@@ -206,12 +258,14 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
             doc.styles.apply_list_format(paragraph_index=_idx, kind="bullet")
             _apply_spacing(doc)
             i += 1
+            prev = "bullet"
             continue
         # 일반 문단
         _p = _new_paragraph(doc)
         _add_inline(_p, ln)
         _apply_spacing(doc)
         i += 1
+        prev = "prose"
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     _clear_outline_numbers(doc)
