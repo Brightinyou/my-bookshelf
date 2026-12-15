@@ -106,7 +106,8 @@ class HwpxFormatTest(unittest.TestCase):
 
     def test_every_heading_is_13pt_bold_with_4pt_before(self):
         heads = [r for r in self.rows if r["style"].startswith("개요")]
-        self.assertEqual(len(heads), 7)
+        self.assertEqual(len(heads), 6)      # 본문 첫 제목(#)은 맨 위 제목과 같아 빠진다
+        self.assertEqual(sum(r["text"] == "기술과 창세기 서두" for r in self.rows), 1)
         for r in heads:
             self.assertEqual(r["chars"], [(13, True, False)], r["text"])
             self.assertEqual(r["before"], 400, r["text"])
