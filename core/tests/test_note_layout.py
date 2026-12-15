@@ -112,5 +112,52 @@ class DocxLayoutTest(unittest.TestCase):
         self.assertEqual(self.pars[self.idx("1. 첫 소제목") + 1].text, "")
 
 
+CHAPTERS_MD = """---
+title: 책
+---
+# 책
+
+책 개요 줄글.
+
+## 챕터 목차
+- [[책 — 첫 장]] — 요약
+
+## 01. 첫 장
+> [[책 — 첫 장]]
+
+첫 장 요약.
+
+## 개요
+첫 장 개요 줄글.
+
+## 02. 둘째 장
+> 📄 [[책 — 둘째 장]]
+
+둘째 장 요약.
+"""
+
+
+class ChapterPageBreakTest(unittest.TestCase):
+    """Word 는 장마다 새 쪽에서 시작한다 (2026-12-15 연구자 요청)."""
+
+    def test_only_a_heading_followed_by_the_chapter_link_starts_a_chapter(self):
+        self.assertTrue(nl.starts_chapter("## 01. 첫 장", "> [[책 — 첫 장]]"))
+        self.assertTrue(nl.starts_chapter("## 머리말", "> 📄 [[책 — 머리말]]"))
+        self.assertFalse(nl.starts_chapter("## 개요", "첫 장 개요 줄글."))
+        self.assertFalse(nl.starts_chapter("## 핵심 인용", "> 인용문이다."))
+        self.assertFalse(nl.starts_chapter("### 1. 소제목", "> [[책 — 첫 장]]"))
+
+    @unittest.skipUnless(HAVE_DOCX, "python-docx 가 없는 환경")
+    def test_each_chapter_heading_breaks_the_page_and_nothing_else_does(self):
+        from docx import Document
+        from services import docx_export as dx
+        with tempfile.TemporaryDirectory() as d:
+            pars = Document(str(dx.note_md_to_docx(CHAPTERS_MD, Path(d) / "c.docx"))).paragraphs
+        broken = [p.text for p in pars if p.paragraph_format.page_break_before]
+        self.assertEqual(broken, ["01. 첫 장", "02. 둘째 장"])
+        i = next(k for k, p in enumerate(pars) if p.text == "02. 둘째 장")
+        self.assertNotEqual(pars[i - 1].text, "")         # 쪽을 나누므로 앞에 빈 줄을 두지 않는다
+
+
 if __name__ == "__main__":
     unittest.main()

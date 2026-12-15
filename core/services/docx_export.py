@@ -113,7 +113,8 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Pt, RGBColor
-    from services.note_layout import blank_after_heading, blank_before, line_kind, repeats_title
+    from services.note_layout import (blank_after_heading, blank_before, line_kind, repeats_title,
+                                      starts_chapter)
 
     doc = Document()
     doc.styles["Normal"].font.size = Pt(_BODY_PT)       # 본문 10pt — 한글 출력과 같게
@@ -191,7 +192,10 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         if kind == "bib":           # 옵시디언 노트용 저자 줄 — 위에서 이미 만들었다
             i += 1
             continue
-        if blank_before(kind, prev):
+        # 장(章)은 새 쪽에서 시작한다 — 앞에 빈 줄을 두지 않고 쪽을 나눈다.
+        _new_page = kind == "heading" and prev != "start" and \
+            starts_chapter(ln, next((x for x in lines[i + 1:] if x.strip()), ""))
+        if blank_before(kind, prev) and not _new_page:
             _blank()
             prev = "blank"
         # 표(| ... |) — 연속 파이프 줄 묶기 (구분선 |---| 은 건너뜀)
@@ -226,6 +230,9 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
             level = min(len(h.group(1)), 4)
             _h = doc.add_heading(h.group(2), level=level)      # 스타일은 남긴다(목차·탐색 창)
             _heading_look(_h, _HEADING_PT)
+            if _new_page:
+                _h.paragraph_format.page_break_before = True
+                _h.paragraph_format.space_before = Pt(0)
             i += 1
             prev = "heading"
             if blank_after_heading(next((x for x in lines[i:] if x.strip()), "")):
