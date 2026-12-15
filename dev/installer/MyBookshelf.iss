@@ -48,6 +48,8 @@ Source: "..\..\core\requirements.txt";   DestDir: "{app}\core"; Flags: ignorever
 ; 2026-09-21 세 번째: v1.3.0부터 cwd가 %LOCALAPPDATA%\MyBookshelf\runtime이라 여기 둔 파일도
 ; 안 읽힌다. 상한·파일감시는 desktop.py가 플래그로 넘긴다(정본). 이 파일은 참고용으로 둔다.
 Source: "..\..\core\.streamlit\config.toml"; DestDir: "{app}\.streamlit"; Flags: ignoreversion
+; 부품 번호표 — 작은 업데이트를 쓸 수 있는지 앱이 견준다 (dev\installer\build_update_zip.py).
+Source: "..\..\vendor\runtime_id.txt";   DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\MyBookshelf.exe";         DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\MyBookshelf.ico";         DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\MyBookshelf.iconset\*";   DestDir: "{app}\MyBookshelf.iconset"; Flags: ignoreversion recursesubdirs
@@ -115,6 +117,11 @@ Filename: "{app}\.venv\Scripts\MyBookshelf.exe"; \
     Description: "Start My Bookshelf"
 
 [UninstallDelete]
+; 작은 업데이트로 들어온 파일은 설치 기록에 없으므로 폴더째 지운다
+Type: filesandordirs; Name: "{app}\core"
+Type: filesandordirs; Name: "{app}\_update_prev"
+Type: files; Name: "{app}\_update_*.txt"
+Type: files; Name: "{app}\update_result.json"
 Type: filesandordirs; Name: "{app}\.venv"
 Type: filesandordirs; Name: "{app}\runtime"
 Type: filesandordirs; Name: "{app}\__pycache__"

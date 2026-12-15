@@ -9,6 +9,7 @@
   3) 설치: 분리형 헬퍼가 앱 종료를 기다린 뒤(백업으로 강제종료)
        · Windows → PowerShell 헬퍼가 Setup.exe /SILENT 실행 → 앱 재실행
        · macOS   → bash 헬퍼가 zip을 풀어 .app 번들을 교체(ditto) → open 재실행
+  ★Windows 는 부품이 그대로면 코드만 받는 작은 업데이트를 먼저 쓴다(services/small_update).
   4) 어느 단계든 실패하면 호출부가 '릴리스 페이지 열기'(안내형 A)로 폴백
 
 두 플랫폼 모두 브라우저가 아니라 urllib로 직접 내려받으므로, 받은 파일에
@@ -25,6 +26,7 @@ import webbrowser
 from pathlib import Path
 
 import config as cfg
+from services import small_update
 from services.common import append_log
 
 try:
@@ -120,6 +122,7 @@ def check_for_update(timeout: int = 4) -> dict | None:
         "notes": (data.get("body") or "").strip(),
         "page_url": data.get("html_url", ""),
         "asset_url": asset_url,
+        **small_update.pick_asset(data.get("assets", [])),
     }
 
 
@@ -153,6 +156,7 @@ def list_releases(timeout: int = 6, limit: int = 20) -> tuple[list[dict], str]:
             "notes": (rel.get("body") or "").strip(),
             "page_url": rel.get("html_url", ""),
             "asset_url": _pick_asset_url(rel.get("assets", [])),
+            **small_update.pick_asset(rel.get("assets", [])),
         })
     out.sort(key=lambda r: _parse_ver(r["tag"]), reverse=True)
     return out, ""
@@ -168,7 +172,8 @@ def install_target(rel: dict) -> dict:
     """릴리스 하나를 설치 흐름(_do_update)이 받는 모양으로 바꾼다."""
     return {"available": True, "current": APP_VERSION, "latest": rel.get("tag", ""),
             "notes": rel.get("notes", ""), "page_url": rel.get("page_url", ""),
-            "asset_url": rel.get("asset_url", "")}
+            "asset_url": rel.get("asset_url", ""),
+            **{k: rel[k] for k in ("small_url", "small_sha", "small_size") if k in rel}}
 
 
 def download_installer(asset_url: str, progress_cb=None) -> tuple[Path | None, str]:
@@ -379,6 +384,8 @@ def take_last_update_result() -> dict | None:
 
     헬퍼는 앱이 종료된 뒤 도는 별도 프로세스라 실패를 화면에 알릴 수 없다.
     파일로 남겨 두고 다음 실행 때 앱이 여기서 집어 간다 (2026-09-07)."""
+    if sys.platform == "win32":
+        return small_update.take_result(_app_root())
     if sys.platform != "darwin":
         return None
     marker = Path.home() / "Library/Application Support/MyBookshelf/update_result.json"
@@ -448,6 +455,38 @@ def launch_helper_and_exit(installer_path: Path) -> bool:
     if sys.platform == "darwin":
         return _mac_launch_helper_and_exit(installer_path)
     root = _app_root()
+    relaunch, relaunch_args = _relaunch_target(root)
+    try:
+        helper = _write_helper()
+        cmd = ["powershell", "-NoProfile", "-WindowStyle", "Hidden",
+               "-ExecutionPolicy", "Bypass", "-File", str(helper),
+               "-Root", str(root), "-Setup", str(installer_path), "-Relaunch", str(relaunch),
+               "-RelaunchArgs", relaunch_args]
+    except OSError as e:
+        append_log(f"업데이트 헬퍼 실행 실패: {type(e).__name__} {str(e)[:80]}")
+        return False
+    return _spawn_and_exit(cmd, installer_path.name)
+
+
+def prepare_small(info: dict, progress_cb=None) -> tuple[Path | None, str]:
+    """코드만 바꾸는 작은 업데이트를 준비한다. 쓸 수 없으면 (None, 까닭) → 전체 설치."""
+    if sys.platform != "win32":
+        return None, "Windows 전용"
+    return small_update.prepare(info, _app_root(), progress_cb)
+
+
+def launch_small_and_exit(stage: Path, version: str) -> bool:
+    """준비된 작은 업데이트를 헬퍼에 맡기고 앱을 끈다. 실행 자체가 실패하면 False."""
+    root = _app_root()
+    try:
+        cmd = small_update.helper_command(small_update.write_helper(), root, stage, version, *_relaunch_target(root))
+    except OSError as e:
+        append_log(f"업데이트 헬퍼 실행 실패: {type(e).__name__} {str(e)[:80]}")
+        return False
+    return _spawn_and_exit(cmd, f"작은 업데이트 {version}")
+
+
+def _relaunch_target(root: Path) -> tuple[Path, str]:
     # ★venv 안의 MyBookshelf.exe 를 먼저 본다 (2026-08-27). 루트의 같은 이름은
     #   PyInstaller 통짜 실행 파일이라 열 때마다 _MEI…\ 에 압축을 풀고, 그 정리가
     #   실패하면 "Failed to remove temporary directory" 창이 뜬다.
@@ -457,20 +496,16 @@ def launch_helper_and_exit(installer_path: Path) -> bool:
         relaunch, relaunch_args = root / "MyBookshelf.exe", ""
     if not relaunch.exists():
         relaunch, relaunch_args = root / "start-app.vbs", ""
+    return relaunch, relaunch_args
+
+
+def _spawn_and_exit(cmd: list[str], what: str) -> bool:
     try:
-        helper = _write_helper()
         # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP.
         # ⚠ DETACHED_PROCESS(0x08)는 pythonw(무콘솔)에서 프로세스 생성을 막으므로 쓰지 않는다.
         # 부모가 죽어도 자식은 Windows 기본상 살아남는다.
-        flags = 0x08000000 | 0x00000200
-        subprocess.Popen(
-            ["powershell", "-NoProfile", "-WindowStyle", "Hidden",
-             "-ExecutionPolicy", "Bypass", "-File", str(helper),
-             "-Root", str(root), "-Setup", str(installer_path), "-Relaunch", str(relaunch),
-             "-RelaunchArgs", relaunch_args],
-            creationflags=flags, close_fds=True,
-        )
-        append_log(f"업데이트 헬퍼 실행: {installer_path.name}")
+        subprocess.Popen(cmd, creationflags=0x08000000 | 0x00000200, close_fds=True)
+        append_log(f"업데이트 헬퍼 실행: {what}")
     except Exception as e:
         append_log(f"업데이트 헬퍼 실행 실패: {type(e).__name__} {str(e)[:80]}")
         return False

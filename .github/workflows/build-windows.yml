@@ -58,6 +58,11 @@ jobs:
         run: ./dev/installer/fetch-webview2.ps1
         shell: pwsh
 
+      # 부품 번호표 — 앱이 «코드만 받는 작은 업데이트»를 써도 되는지 이것으로 가린다.
+      - name: Write runtime id
+        run: python dev/installer/build_update_zip.py id vendor/runtime_id.txt
+        shell: cmd
+
       - name: Build installer
         run: iscc "dev\installer\MyBookshelf.iss"
         shell: cmd
@@ -142,6 +147,16 @@ jobs:
           echo "version=$v" >> $env:GITHUB_OUTPUT
         shell: pwsh
 
+      # 진짜로 설치한 앱을 켜 둔 채 작은 업데이트와 되돌리기를 해 본다 (2026-12-15).
+      - name: Small update on the installed app
+        run: python -X utf8 dev/installer/test_small_update_e2e.py "%RUNNER_TEMP%\My Bookshelf"
+        shell: cmd
+        timeout-minutes: 12
+
+      - name: Build small update
+        run: python -X utf8 dev/installer/build_update_zip.py zip "dist/windows/MyBookshelf-win-update-v${{ steps.ver.outputs.version }}.zip"
+        shell: cmd
+
       - name: Zip installer
         run: Compress-Archive -Path dist/windows/Setup.exe -DestinationPath "dist/windows/MyBookshelf-Setup-v${{ steps.ver.outputs.version }}.zip" -Force
         shell: pwsh
@@ -153,6 +168,7 @@ jobs:
           path: |
             dist/windows/Setup.exe
             dist/windows/MyBookshelf-Setup-v${{ steps.ver.outputs.version }}.zip
+            dist/windows/MyBookshelf-win-update-v${{ steps.ver.outputs.version }}.zip
             install-mybookshelf.ps1
           retention-days: 30
 
@@ -163,5 +179,6 @@ jobs:
           files: |
             dist/windows/Setup.exe
             dist/windows/MyBookshelf-Setup-v${{ steps.ver.outputs.version }}.zip
+            dist/windows/MyBookshelf-win-update-v${{ steps.ver.outputs.version }}.zip
             install-mybookshelf.ps1
           generate_release_notes: true
