@@ -44,6 +44,15 @@ def verified(original: str, source_text: str) -> bool:
     return hit == len(words) if len(words) <= 4 else hit / len(words) >= 0.85
 
 
+def _unwrap(title: str) -> str:
+    """제목 전체를 감싼 따옴표만 벗긴다. 제목에 든 따옴표(«… nach dem „Tode Gottes“»)는 남긴다."""
+    t = title.strip()
+    for a, b in (('"', '"'), ("“", "”"), ("„", "“"), ("«", "»"), ("『", "』"), ("「", "」")):
+        if len(t) > 2 and t[0] == a and t[-1] == b and not any(q in t[1:-1] for q in (a, b)):
+            return t[1:-1].strip()
+    return t
+
+
 def display(original: str, translated: str = "") -> str:
     original = " ".join((original or "").split())
     translated = " ".join((translated or "").split())
@@ -77,10 +86,10 @@ def find(stem: str, source_text: str, ask=None, target_name: str = "Korean") -> 
             got = json.loads(got)
     except Exception:
         return ""                      # AI 가 연결돼 있지 않아도 내보내기는 계속한다
-    original = str((got or {}).get("original") or "").strip().strip('"«»“”')
+    original = _unwrap(str((got or {}).get("original") or ""))
     if not verified(original, source_text):
         return ""
-    translated = str((got or {}).get("translated") or "").strip().strip('"«»“”')
+    translated = _unwrap(str((got or {}).get("translated") or ""))
     if not is_foreign_text(source_text) or len(translated) > MAX_LEN:
         translated = ""
     return display(original, translated)

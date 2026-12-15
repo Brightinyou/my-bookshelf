@@ -71,6 +71,12 @@ class WorkTitleTest(unittest.TestCase):
         prompt = (base.parent / "chapter_wiki.py").read_text(encoding="utf-8")
         self.assertIn("«원제({tgt} 번역)»", prompt)
 
+    def test_quotes_inside_the_title_are_kept(self):
+        src = "Dorothee Sölle\nStellvertretung\nEin Kapitel Theologie nach dem „Tode Gottes“\n" + "Wer bin ich, fragt der Mensch. " * 12
+        real = "Stellvertretung. Ein Kapitel Theologie nach dem „Tode Gottes“"
+        for given in (real, f'"{real}"', f"«{real}»"):
+            self.assertEqual(wt.find("s", src, ask=lambda s, h, t: {"original": given, "translated": "“대리”"}), real + "(대리)")
+
     def test_long_title_does_not_hide_the_lines_after_it(self):
         """제목 줄이 길어도 저자·출판사·모델을 놓치지 않는다 (앞 400자만 보던 자리)."""
         from services import author_name
