@@ -31,10 +31,11 @@ Feed it PDF, Word (.docx), Hangul (.hwp/.hwpx) or text (.txt) files → get **su
 1. [Install](#install) — [Windows](#windows) · [macOS](#macos)
 2. [Connect an AI](#connect-an-ai)
 3. [Use the app](#use-the-app)
-4. [Where are my results?](#where-are-my-results)
-5. [FAQ and troubleshooting](#faq-and-troubleshooting)
-6. [Please note (copyright and privacy)](#please-note-copyright-and-privacy)
-7. [Advanced and developers](#advanced-and-developers)
+4. [Connect Obsidian](#connect-obsidian)
+5. [Where are my results?](#where-are-my-results)
+6. [FAQ and troubleshooting](#faq-and-troubleshooting)
+7. [Please note (copyright and privacy)](#please-note-copyright-and-privacy)
+8. [Advanced and developers](#advanced-and-developers)
 
 ---
 
@@ -213,7 +214,7 @@ The black window shows an **address** and a **one-time code** (valid for 15 minu
 
 > **If the setup window does not open**, expand **«Install Claude yourself (copy commands)»** below the guide. Copy each command with the copy button and paste them one by one into PowerShell (Terminal on a Mac).
 
-> **What about Obsidian?** The setup window asks whether to install Obsidian too. Obsidian is a **free note-taking app** that shows your summary notes linked to one another. You do not need it — you can get your results as Word documents instead, and you can turn Obsidian on in Settings any time.
+> **What about Obsidian?** The setup window asks whether to install Obsidian too. Obsidian is a **free note-taking app** that shows your summary notes linked to one another. You do not need it — you can get your results as Word documents instead, and you can [connect Obsidian](#connect-obsidian) any time.
 
 ### Connect with an API key
 
@@ -246,6 +247,34 @@ Work through the menu at the top from left to right. Add files by **dragging the
 - When a step finishes, the app asks about the next one. Just click **[Yes, proceed now]**.
 
 📘 Every button is explained in the [user manual](docs/MANUAL.en.md).
+
+---
+
+## Connect Obsidian
+
+[Obsidian](https://obsidian.md/download) is a free note-taking app that shows your summary notes linked to one another. Once connected, you can read the notes and their diagrams there. **It is optional.** Without it, get your results as Word or Hangul documents.
+
+1. In the app, open **⚙️ Settings** and click **[Obsidian vault settings]**.
+
+   <img src="docs/img/obsidian/en-1-settings.png" width="560" alt="Settings — the Obsidian vault settings button">
+
+2. Choose the folder (vault) that will hold your notes. If you already use Obsidian, pick a vault from the list and click **[Use this vault]**. If not, click **[Browse for a folder]** and choose one. Then click **[Save and apply]**.
+
+   <img src="docs/img/obsidian/en-2-folder.png" width="560" alt="Vault settings — Browse for a folder, Save and apply">
+
+3. Start Obsidian. If you see the screen below, click **[Open]** next to *Open folder as vault* and choose the folder from step 2. If another vault opens first, click the vault name at the bottom left to switch.
+
+   <img src="docs/img/obsidian/en-3-obsidian-open.png" width="480" alt="Obsidian start screen — Open folder as vault">
+
+4. In the app, open 📖 **Export**, turn on the **Obsidian** switch, pick a summarized book and click **[Start]**.
+
+   <img src="docs/img/obsidian/en-4-export.png" width="560" alt="Export screen — the Obsidian switch">
+
+5. The note appears in Obsidian, with an **“At a Glance”** diagram for each chapter. (The sample note in the picture is in Korean.) If you see code instead of a picture, press `Ctrl+E` (`⌘E` on a Mac) to switch to reading view.
+
+   <img src="docs/img/obsidian/en-5-note.png" width="600" alt="A summary note with its diagram in Obsidian">
+
+> ⚠️ Exporting the same book again **recreates** its notes. If you edited them in Obsidian, copy your changes elsewhere first.
 
 ---
 
