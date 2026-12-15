@@ -30,6 +30,7 @@ WRAP_PX = 230 * S                              # 상자 글 한 줄 너비
 PAD_X, PAD_Y = 16 * S, 11 * S
 GAP_X, GAP_Y = 34 * S, 54 * S
 MARGIN = 18 * S
+LINE_RATIO = 1.38
 RADIUS = 12 * S
 LINE = (90, 99, 110)
 PX_PER_MM = 96 / 25.4 * S                      # 화면 1px(96dpi) 기준
@@ -71,41 +72,96 @@ def parse(code: str):
 
 
 def _layers(nodes, edges):
-    """위에서 아래로 — 들어오는 화살표가 없는 상자가 맨 위. 되돌아오는 화살표는 층을 정할 때 뺀다."""
-    out = {k: [] for k in nodes}
-    for a, b, *_ in edges:
-        out[a].append(b)
-    depth, state = {}, {}
+    """(줄별 상자 [[id…]…], {id: 줄 번호}, 되돌아오는 화살표 번호). 위에서 아래로 흐른다.
 
-    def visit(k, d):
-        if state.get(k) == 1:                  # 돌고 있는 길 — 되돌아오는 화살표
-            return
-        if depth.get(k, -1) >= d and state.get(k) == 2:
-            return
-        depth[k] = max(depth.get(k, 0), d)
+    되돌아오는 화살표는 줄을 정할 때 뒤집어 본다. 들어오는 화살표가 없는 상자는 맨 위가
+    아니라 **이어지는 상자 바로 위**에 둔다 — 화살표가 여러 줄을 가로지르지 않게 (2026-12-15)."""
+    out = {k: [] for k in nodes}
+    for i, (a, b, *_) in enumerate(edges):
+        out[a].append((i, b))
+    back, state, order = set(), {}, []
+
+    def visit(k):
         state[k] = 1
-        for nx in out[k]:
-            visit(nx, depth[k] + 1)
+        for i, nx in out[k]:
+            if state.get(nx) == 1:
+                back.add(i)
+            elif nx not in state:
+                visit(nx)
         state[k] = 2
+        order.append(k)
 
     targets = {b for _, b, *_ in edges}
-    for k in [k for k in nodes if k not in targets] or list(nodes)[:1]:
-        visit(k, 0)
-    for k in nodes:                            # 닿지 않은 것(고리만 있는 경우)
-        if k not in depth:
-            visit(k, 0)
+    for k in [k for k in nodes if k not in targets] + list(nodes):
+        if k not in state:
+            visit(k)
+    down = [(b, a) if i in back else (a, b) for i, (a, b, *_) in enumerate(edges)]
+    depth = {k: 0 for k in nodes}
+    for k in reversed(order):
+        for a, b in down:
+            if a == k and a != b:
+                depth[b] = max(depth[b], depth[a] + 1)
+    for k in nodes:
+        kids = [depth[b] for a, b in down if a == k and a != b]
+        if kids and not any(b == k and a != b for a, b in down):
+            depth[k] = min(kids) - 1
+    low = min(depth.values())
+    depth = {k: d - low for k, d in depth.items()}
     rows = [[] for _ in range(max(depth.values()) + 1)]
     for k in nodes:
         rows[depth[k]].append(k)
-    # 줄 안의 순서: 위 줄에서 이어진 자리의 평균 — 화살표가 덜 엇갈린다
-    inc = {k: [] for k in nodes}
-    for a, b, *_ in edges:
-        inc[b].append(a)
-    for i in range(1, len(rows)):
-        pos = {k: j for j, k in enumerate(rows[i - 1])}
-        rows[i].sort(key=lambda k: (sum(pos[a] for a in inc[k] if a in pos) / max(1, sum(a in pos for a in inc[k]))
-                                    if any(a in pos for a in inc[k]) else len(pos) / 2))
-    return rows, depth
+    return [r for r in rows if r], depth, back
+
+
+def _crossings(ranks, links):
+    total = 0
+    for r, pairs in enumerate(links):
+        up, dn = ({k: i for i, k in enumerate(ranks[r + j])} for j in (0, 1))
+        p = [(up[a], dn[b]) for a, b in pairs]
+        total += sum((x0 - x1) * (y0 - y1) < 0 for i, (x0, y0) in enumerate(p) for x1, y1 in p[i + 1:])
+    return total
+
+
+def _place(ranks, links, width, gap):
+    """줄 안의 순서와 가로 자리. 화살표가 덜 엇갈리고, 이어진 것끼리 위아래로 가깝게."""
+    above = {k: [] for r in ranks for k in r}
+    below = {k: [] for r in ranks for k in r}
+    for pairs in links:
+        for a, b in pairs:
+            below[a].append(b)
+            above[b].append(a)
+    best, score = [list(r) for r in ranks], _crossings(ranks, links)
+    cur = [list(r) for r in ranks]
+    for turn in range(16):
+        near, seq = (above, range(1, len(cur))) if turn % 2 == 0 else (below, range(len(cur) - 2, -1, -1))
+        for r in seq:
+            pos = {k: i for row in cur for i, k in enumerate(row)}
+            cur[r].sort(key=lambda k: sum(pos[n] for n in near[k]) / len(near[k]) if near[k] else pos[k])
+        now = _crossings(cur, links)
+        if now < score:
+            best, score = [list(r) for r in cur], now
+    x = {}
+    for row in best:
+        at = 0.0
+        for k in row:
+            x[k] = at + width[k] / 2
+            at += width[k] + gap
+        for k in row:
+            x[k] -= (at - gap) / 2
+    for turn in range(40):
+        for row in (best if turn % 2 == 0 else best[::-1]):
+            want = []
+            for k in row:
+                ns = above[k] + below[k] if turn >= 30 else (above if turn % 2 == 0 else below)[k]
+                want.append(sum(x[n] for n in ns) / len(ns) if ns else x[k])
+            left, right = list(want), list(want)       # 왼쪽·오른쪽에서 밀어 본 자리의 가운데
+            for i in range(1, len(row)):
+                left[i] = max(left[i], left[i - 1] + (width[row[i - 1]] + width[row[i]]) / 2 + gap)
+            for i in range(len(row) - 2, -1, -1):
+                right[i] = min(right[i], right[i + 1] - (width[row[i + 1]] + width[row[i]]) / 2 - gap)
+            for k, l, r in zip(row, left, right):
+                x[k] = (l + r) / 2
+    return best, x
 
 
 def _wrap(text, font, width):
@@ -133,56 +189,122 @@ def _css(role):
     return css["fill"], css["stroke"], css["color"]
 
 
-def _blocker(p0, p1, rect, skip):
-    """p0→p1 직선이 지나가 버리는 다른 상자 — 있으면 그 상자의 자리."""
-    for k, (x0, y0, x1, y1) in rect.items():
-        if k in skip:
-            continue
-        for i in range(1, 40):
-            x = p0[0] + (p1[0] - p0[0]) * i / 40
-            y = p0[1] + (p1[1] - p0[1]) * i / 40
-            if x0 - 4 * S <= x <= x1 + 4 * S and y0 - 4 * S <= y <= y1 + 4 * S:
-                return x0, y0, x1, y1
-    return None
-
-
-def _route(p0, p1, rect, skip):
-    """화살표가 갈 길. 다른 상자를 가로지르면 그 상자 옆으로 한 번 꺾는다."""
-    hit = _blocker(p0, p1, rect, skip)
-    if not hit:
-        return [p0, p1]
-    x0, y0, x1, y1 = hit
-    side = x0 - GAP_X * 0.45 if (p0[0] + p1[0]) / 2 <= (x0 + x1) / 2 else x1 + GAP_X * 0.45
-    return [p0, (side, (y0 + y1) / 2), p1]
-
-
 def _arrow(draw, points, weak):
-    for a, b in zip(points, points[1:-1]):       # 꺾이기 전 구간은 머리 없이
-        _segment(draw, a, b, weak, head=False)
-    _segment(draw, points[-2], points[-1], weak, head=True)
-
-
-def _segment(draw, p0, p1, weak, head=True):
+    """꺾은선 화살표. 약한 관계는 점선 — 꺾인 자리에서도 무늬가 이어진다."""
     import math
-    (x0, y0), (x1, y1) = p0, p1
+    (x0, y0), (x1, y1) = points[-2], points[-1]
     length = math.hypot(x1 - x0, y1 - y0) or 1
-    ux, uy = (x1 - x0) / length, (y1 - y0) / length
-    size = 9 * S
-    ex, ey = (x1 - ux * size * 0.9, y1 - uy * size * 0.9) if head else (x1, y1)
-    if weak:                                   # 점선
-        dash, gap, t = 7 * S, 5 * S, 0.0
-        body = math.hypot(ex - x0, ey - y0)
-        while t < body:
-            t2 = min(t + dash, body)
-            draw.line([(x0 + ux * t, y0 + uy * t), (x0 + ux * t2, y0 + uy * t2)], fill=LINE, width=2 * S)
-            t += dash + gap
-    else:
-        draw.line([(x0, y0), (ex, ey)], fill=LINE, width=2 * S)
-    if not head:
-        return
+    ux, uy, size = (x1 - x0) / length, (y1 - y0) / length, 9 * S
+    body = points[:-1] + [(x1 - ux * size * 0.9, y1 - uy * size * 0.9)]
+    on, off, t = 7 * S, 5 * S, 0.0
+    for (ax, ay), (bx, by) in zip(body, body[1:]):
+        seg, at = math.hypot(bx - ax, by - ay), 0.0
+        while at < seg:
+            phase = t % (on + off)
+            step = min(seg - at, (on if phase < on else on + off) - phase) if weak else seg
+            step = max(step, 0.01)
+            if not weak or phase < on:
+                draw.line([(ax + (bx - ax) * at / seg, ay + (by - ay) * at / seg),
+                           (ax + (bx - ax) * (at + step) / seg, ay + (by - ay) * (at + step) / seg)],
+                          fill=LINE, width=2 * S)
+            at, t = at + step, t + step
+        if not weak:                           # 꺾인 자리를 메운다
+            draw.ellipse((bx - S * 0.8, by - S * 0.8, bx + S * 0.8, by + S * 0.8), fill=LINE)
     px, py = -uy, ux
     draw.polygon([(x1, y1), (x1 - ux * size + px * size * 0.45, y1 - uy * size + py * size * 0.45),
                   (x1 - ux * size - px * size * 0.45, y1 - uy * size - py * size * 0.45)], fill=LINE)
+
+
+def layout(nodes, edges, font, small) -> dict:
+    """상자·화살표·글의 자리. 그리기와 나누어 두어 겹침을 시험할 수 있게 한다."""
+    _rows, depth, back = _layers(nodes, edges)
+    line_h = int(FONT_PX * LINE_RATIO)
+    box = {}
+    for k, (label, _role) in nodes.items():
+        lines = _wrap(label, font, WRAP_PX)
+        w = int(max(font.getlength(x) for x in lines)) + PAD_X * 2
+        box[k] = (lines, max(w, 70 * S), line_h * len(lines) + PAD_Y * 2)
+    # 상자 줄 사이에 «글 줄»을 하나씩 둔다. 화살표는 지나는 줄마다 제 자리(빈 칸)를 차지하고,
+    # 화살표 글은 글 줄에서 제 너비만큼 차지한다 — 상자 뒤로 지나가거나 글이 겹치지 않게.
+    ranks = [[] for _ in range(max(depth.values()) * 2 + 1)]
+    size = {k: (box[k][1], box[k][2]) for k in nodes}
+    for k in nodes:
+        ranks[depth[k] * 2].append(k)
+    links = [[] for _ in ranks[1:]]
+    chains = []
+    for i, (a, b, label, _weak) in enumerate(edges):
+        if a == b:
+            chains.append(None)
+            continue
+        hi, lo = (b, a) if i in back else (a, b)
+        chain = [hi]
+        for r in range(depth[hi] * 2 + 1, depth[lo] * 2):
+            spot = (i, r)
+            here = label and r == depth[hi] * 2 + 1
+            size[spot] = (small.getlength(label) + 10 * S, LABEL_PX * 1.6) if here else (8 * S, 0)
+            ranks[r].append(spot)
+            chain.append(spot)
+        chain.append(lo)
+        for r, pair in enumerate(zip(chain, chain[1:]), depth[hi] * 2):
+            links[r].append(pair)
+        chains.append(chain)
+    ranks, cx = _place(ranks, links, {k: v[0] for k, v in size.items()}, GAP_X * 0.6)
+    left = min(cx[k] - size[k][0] / 2 for r in ranks for k in r) - MARGIN
+    cx = {k: v - left for k, v in cx.items()}
+    width = int(max(cx[k] + size[k][0] / 2 for r in ranks for k in r) + MARGIN)
+    band, y = [], MARGIN                       # 줄마다 (위, 아래)
+    for r in ranks:
+        h = max([size[k][1] for k in r] + [0])
+        band.append((y, y + h))
+        y += h + GAP_Y * 0.42
+    height = int(band[-1][1] + MARGIN)
+    rect = {}
+    for k in nodes:
+        (t, e), (w, h) = band[depth[k] * 2], size[k]
+        rect[k] = (cx[k] - w / 2, (t + e - h) / 2, cx[k] + w / 2, (t + e + h) / 2)
+
+    # 한 상자에 닿는 화살표들은 변을 따라 자리를 나눈다
+    ends = {}
+    for side, pick, nxt in (("out", 0, 1), ("in", -1, -2)):
+        for k in nodes:
+            mine = sorted((i for i, c in enumerate(chains) if c and c[pick] == k), key=lambda i: cx[chains[i][nxt]])
+            span = min(size[k][0] * 0.6, 26 * S * max(0, len(mine) - 1))
+            for j, i in enumerate(mine):
+                ends[side, i] = cx[k] + (span * (j / (len(mine) - 1) - 0.5) if len(mine) > 1 else 0)
+
+    labels, paths = [], []
+    for i, (a, b, label, weak) in enumerate(edges):
+        chain = chains[i]
+        if not chain:
+            continue
+        # 키가 다른 상자가 나란히 있을 수 있어, 상자 줄을 벗어날 때까지는 곧게 간다
+        path = [(ends["out", i], rect[chain[0]][3]), (ends["out", i], band[depth[chain[0]] * 2][1])]
+        for k in chain[1:-1]:
+            path += [(cx[k], band[k[1]][0]), (cx[k], band[k[1]][1])]
+        path += [(ends["in", i], band[depth[chain[-1]] * 2][0]), (ends["in", i], rect[chain[-1]][1])]
+        path = [p for j, p in enumerate(path) if j == 0 or p != path[j - 1]]
+        paths.append((path[::-1] if i in back else path, weak))
+        if label:
+            t, e = band[chain[1][1]]
+            labels.append((cx[chain[1]], (t + e) / 2, label))
+    return {"width": width, "height": height, "rect": rect, "box": box, "paths": paths, "labels": labels}
+
+
+def _rounded(points):
+    """꺾인 자리를 둥글게."""
+    import math
+    out = [points[0]]
+    for p, q, n in zip(points, points[1:], points[2:]):
+        d0, d1 = math.dist(p, q), math.dist(q, n)
+        cut = min(12 * S, d0 / 2, d1 / 2)
+        if cut < 1:
+            out.append(q)
+            continue
+        a = (q[0] + (p[0] - q[0]) * cut / d0, q[1] + (p[1] - q[1]) * cut / d0)
+        b = (q[0] + (n[0] - q[0]) * cut / d1, q[1] + (n[1] - q[1]) * cut / d1)
+        for t in (0, 0.25, 0.5, 0.75, 1):
+            out.append(tuple((1 - t) ** 2 * a[c] + 2 * t * (1 - t) * q[c] + t * t * b[c] for c in (0, 1)))
+    return out + [points[-1]]
 
 
 def render_png(code: str, font_path: str | None = None) -> tuple[bytes, int, int] | None:
@@ -198,46 +320,13 @@ def render_png(code: str, font_path: str | None = None) -> tuple[bytes, int, int
     except Exception:
         return None
     nodes, edges = parsed
-    rows, depth = _layers(nodes, edges)
-    line_h = int(FONT_PX * 1.38)
-    box = {}
-    for k, (label, _role) in nodes.items():
-        lines = _wrap(label, font, WRAP_PX)
-        w = int(max(font.getlength(x) for x in lines)) + PAD_X * 2
-        box[k] = (lines, max(w, 70 * S), line_h * len(lines) + PAD_Y * 2)
-    row_w = [sum(box[k][1] for k in r) + GAP_X * (len(r) - 1) for r in rows]
-    row_h = [max(box[k][2] for k in r) for r in rows]
-    width = max(row_w) + MARGIN * 2
-    height = sum(row_h) + GAP_Y * (len(rows) - 1) + MARGIN * 2
-    rect, y = {}, MARGIN
-    for r, rw, rh in zip(rows, row_w, row_h):
-        x = (width - rw) // 2
-        for k in r:
-            _lines, w, h = box[k]
-            rect[k] = (x, y + (rh - h) // 2, x + w, y + (rh - h) // 2 + h)
-            x += w + GAP_X
-        y += rh + GAP_Y
-
+    line_h = int(FONT_PX * LINE_RATIO)
+    g = layout(nodes, edges, font, small)
+    width, height, rect, box = g["width"], g["height"], g["rect"], g["box"]
     img = Image.new("RGB", (width, height), "white")
     draw = ImageDraw.Draw(img)
-    labels = []
-    for a, b, label, weak in edges:
-        ax0, ay0, ax1, ay1 = rect[a]
-        bx0, by0, bx1, by1 = rect[b]
-        acx, bcx = (ax0 + ax1) / 2, (bx0 + bx1) / 2
-        if depth[b] > depth[a]:                # 아래로
-            p0, p1 = (acx + (bcx - acx) * 0.15, ay1), (bcx - (bcx - acx) * 0.15, by0)
-        elif depth[b] < depth[a]:              # 위로 되돌아감
-            p0, p1 = (acx + (bcx - acx) * 0.15, ay0), (bcx - (bcx - acx) * 0.15, by1)
-        elif bcx > acx:                        # 같은 줄, 오른쪽으로
-            p0, p1 = (ax1, (ay0 + ay1) / 2), (bx0, (by0 + by1) / 2)
-        else:
-            p0, p1 = (ax0, (ay0 + ay1) / 2), (bx1, (by0 + by1) / 2)
-        path = _route(p0, p1, rect, (a, b))
-        _arrow(draw, path, weak)
-        if label:
-            m0, m1 = (path[0], path[1]) if len(path) == 2 else (path[1], path[2])
-            labels.append(((m0[0] + m1[0]) / 2, (m0[1] + m1[1]) / 2, label))
+    for path, weak in g["paths"]:
+        _arrow(draw, _rounded(path), weak)
     for k, (x0, y0, x1, y1) in rect.items():
         fill, stroke, color = _css(nodes[k][1])
         draw.rounded_rectangle((x0, y0, x1, y1), radius=RADIUS, fill=fill, outline=stroke, width=2 * S)
@@ -246,10 +335,10 @@ def render_png(code: str, font_path: str | None = None) -> tuple[bytes, int, int
         for ln in lines:
             draw.text(((x0 + x1) / 2, ty + line_h / 2), ln, font=font, fill=color, anchor="mm")
             ty += line_h
-    for cx, cy, label in labels:               # 화살표 글은 흰 바탕 위에
+    for lx, cy, label in g["labels"]:               # 화살표 글은 흰 바탕 위에
         w, h = small.getlength(label) + 8 * S, LABEL_PX * 1.5
-        draw.rectangle((cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2), fill="white")
-        draw.text((cx, cy), label, font=small, fill=(70, 78, 88), anchor="mm")
+        draw.rectangle((lx - w / 2, cy - h / 2, lx + w / 2, cy + h / 2), fill="white")
+        draw.text((lx, cy), label, font=small, fill=(70, 78, 88), anchor="mm")
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     return buf.getvalue(), width, height
@@ -270,7 +359,12 @@ def extract(md: str, font_path: str | None = None) -> tuple[str, list[tuple[byte
     images: list[tuple[bytes, float, float]] = []
 
     def swap(m):
-        got = render_png(m.group(1), font_path)
+        try:
+            got = render_png(m.group(1), font_path)
+        except Exception as e:             # 그림 하나 때문에 문서 전체를 잃지 않는다 — 글 목록으로
+            from services.common import append_log
+            append_log(f"WARN: 도식 그림 실패, 글 목록으로 넣음 ({type(e).__name__}) {str(e)[:120]}")
+            got = None
         if not got:
             return m.group(0)
         png, w, h = got

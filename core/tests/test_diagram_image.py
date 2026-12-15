@@ -7,6 +7,7 @@
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # noqa: E401
 import _isolation  # noqa: F401,E402
 import io
+import random
 import tempfile
 import unittest
 import zipfile
@@ -42,19 +43,44 @@ class ParseTest(unittest.TestCase):
 
     def test_layers_flow_top_down_and_survive_a_cycle(self):
         nodes, edges = di.parse(CODE)
-        rows, depth = di._layers(nodes, edges)
-        self.assertEqual(rows[0], ["n1", "n2"])
+        rows, depth, _back = di._layers(nodes, edges)
+        self.assertTrue(all(depth[a] < depth[b] for a, b, *_ in edges))
         self.assertLess(depth["n3"], depth["n4"])
         self.assertLess(depth["n4"], depth["n5"])
-        rows2, _ = di._layers(nodes, edges + [("n5", "n1", "", False)])   # 되돌아오는 화살표
+        rows2, _, back = di._layers(nodes, edges + [("n5", "n1", "", False)])   # 되돌아오는 화살표
         self.assertEqual(sum(len(r) for r in rows2), 5)
 
-    def test_arrow_detours_around_a_box_in_its_way(self):
-        rect = {"a": (0, 0, 100, 40), "mid": (20, 100, 120, 140), "b": (0, 200, 100, 240)}
-        path = di._route((50, 40), (50, 200), rect, ("a", "b"))
-        self.assertEqual(len(path), 3)
-        self.assertFalse(20 <= path[1][0] <= 120)                     # 꺾이는 점은 상자 밖
-        self.assertEqual(len(di._route((50, 40), (50, 200), {"a": rect["a"], "b": rect["b"]}, ("a", "b"))), 2)
+    def test_source_sits_right_above_what_it_points_to(self):
+        nodes = {k: (k, "point") for k in "abcd"}
+        _rows, depth, back = di._layers(nodes, [(*p, "", False) for p in ("ab", "bc", "dc")])
+        self.assertEqual((depth["a"], depth["b"], depth["c"], depth["d"], back), (0, 1, 2, 1, set()))
+
+    def test_arrows_never_run_behind_boxes_and_labels_never_overlap(self):
+        """화살표가 남의 상자 뒤로 지나가면 엉뚱한 상자와 이어진 것처럼 읽힌다 (2026-12-15)."""
+        class Font:                                                   # 글꼴 없이도 자리는 잴 수 있다
+            def __init__(self, px): self.px = px
+            def getlength(self, t): return len(t) * self.px * 0.9
+        rnd = random.Random(7)
+        for case in range(300):
+            n = rnd.randint(3, 12)
+            nodes = {f"n{i}": ("글" * rnd.randint(2, 40), "point") for i in range(n)}
+            pairs = {tuple(rnd.sample(sorted(nodes), 2)) for _ in range(rnd.randint(2, n + 4))}
+            edges = [(a, b, "말" * rnd.choice((0, 0, 2, 8, 16)), rnd.random() < 0.2) for a, b in sorted(pairs)]
+            g = di.layout(nodes, edges, Font(di.FONT_PX), Font(di.LABEL_PX))
+            boxes = list(g["rect"].items())
+            tags = [(x - Font(di.LABEL_PX).getlength(t) / 2, y - di.LABEL_PX / 2,
+                     x + Font(di.LABEL_PX).getlength(t) / 2, y + di.LABEL_PX / 2) for x, y, t in g["labels"]]
+            areas = [r for _, r in boxes] + tags
+            for i, p in enumerate(areas):
+                self.assertTrue(p[0] >= 0 and p[1] >= 0 and p[2] <= g["width"] and p[3] <= g["height"], case)
+                for q in areas[i + 1:]:
+                    self.assertFalse(p[0] < q[2] and q[0] < p[2] and p[1] < q[3] and q[1] < p[3], case)
+            for (path, _weak), (a, b, *_) in zip(g["paths"], edges):
+                for p0, p1 in zip(di._rounded(path), di._rounded(path)[1:]):
+                    for t in range(21):
+                        x, y = (p0[c] + (p1[c] - p0[c]) * t / 20 for c in (0, 1))
+                        for k, (x0, y0, x1, y1) in boxes:
+                            self.assertFalse(k not in (a, b) and x0 < x < x1 and y0 < y < y1, (case, a, b, k))
 
     def test_size_never_exceeds_the_text_area(self):
         self.assertEqual(di.size_mm(1734, 929)[0], 150.0)
@@ -86,6 +112,11 @@ class RenderTest(unittest.TestCase):
         for hexa in ("#1b3a57", "#a33a32", "#e5f2fd", "#d9eee4"):      # start·key·point·result
             self.assertIn(tuple(int(hexa[i:i + 2], 16) for i in (1, 3, 5)), colours, hexa)
         self.assertEqual(im.getpixel((2, 2)), (255, 255, 255))         # 흰 바탕
+
+    def test_a_drawing_error_falls_back_to_the_text_list(self):
+        with mock.patch.object(di, "render_png", side_effect=ValueError("x")):
+            body, images = di.extract(MD)
+        self.assertEqual((body, images), (MD, []))
 
     def test_extract_replaces_the_fence_with_a_marker(self):
         body, images = di.extract(MD)
