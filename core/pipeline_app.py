@@ -1177,11 +1177,17 @@ def _render_settings_update_notice() -> None:
                     + tf("새 버전 %s 이(가) 나왔습니다", info["latest"]))
         st.caption(tf("지금 쓰는 버전: %s · 업데이트는 원할 때만 설치됩니다.", info["current"]))
         st.markdown("**" + t("바뀐 내용") + "**")
-        if info.get("notes"):
-            with st.container(height=260, key="settings_update_notes"):
-                st.markdown(info["notes"])
-        else:
-            st.caption(t("이 버전에는 변경 내용 설명이 없습니다."))
+        _none = "*" + t("이 버전에는 변경 내용 설명이 없습니다.") + "*"
+        if "_update_history" not in st.session_state:      # 세션에 한 번만 묻는다. 못 받으면 새 버전 것만 보인다
+            st.session_state["_update_history"] = updater.earlier_releases(info["latest"])
+        with st.container(height=320, key="settings_update_notes"):
+            st.markdown(updater.notes_for(info.get("notes", ""), get_lang()) or _none)
+            for _rel in st.session_state["_update_history"]:
+                _label = f"{_rel['tag']} · {_rel['published']}"
+                if _rel["tag"] == info["current"]:
+                    _label += " · " + t("지금 쓰는 버전")
+                with st.expander(_label):
+                    st.markdown(updater.notes_for(_rel["notes"], get_lang()) or _none)
         st.caption(t("업데이트하면 앱이 닫혔다가 자동으로 다시 열립니다. 문제가 생기면 "
                      "아래 «이전 버전으로 되돌리기»로 돌아갈 수 있습니다."))
         _c1, _c2 = st.columns(2)

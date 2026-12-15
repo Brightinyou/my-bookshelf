@@ -117,6 +117,7 @@ _EN: dict[str, str] = {
     # 업데이트 안내·되돌리기·오류 보고 (2026-10-30)
     '새 버전 있음': 'new version available',
     '%s 설치 중': 'Installing %s',
+    "지금 쓰는 버전": "your current version",
     "바뀐 부분만 내려받아 확인하는 중입니다…": "Downloading and checking only the changed parts…",
     "확인 완료 — 앱을 닫고 업데이트합니다. 잠시 후 자동으로 다시 열립니다.":
         "Checked — closing the app to update. It will reopen automatically in a moment.",
