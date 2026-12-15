@@ -471,6 +471,10 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
     intro = ov.get("intro", "")
     summ  = ov.get("summary", "")
     author = (ov.get("author") or "").strip() or _author_from_stem(stem)
+    # 외국인 저자는 알파벳 이름까지 — «자크 엘륄(Jacques Ellul)» (2026-12-15 연구자 요청).
+    # 예전에 만든 전체요약은 한글 이름뿐이라, 원문에서 확인되는 철자만 한 번 채워 넣는다.
+    from services import author_name as _an
+    author = _an.ensure(ws_name, stem, author, ov_file)
     today = __import__("datetime").date.today().isoformat()
     # 전체요약을 만든 실제 모델을 이어받는다 (LLM 무호출 반영 시 'default' 방지)
     model = (ov.get("model") or "").strip() or llm.effective_wiki_model()

@@ -37,7 +37,7 @@ _BODY_SIZE_PT = 10
 #
 # ★2026-12-15 연구자가 한글에서 직접 고친 본(«수정_기술과 창세기 서두…hwpx»)에 맞춘다.
 #   · 제목: 20pt 왼쪽 → 13pt 굵게 **가운데**
-#   · 저자·서지 줄: 기울임 10pt **오른쪽**, 그 아래 빈 줄 하나
+#   · 저자·서지 줄: 10pt **오른쪽**(기울임 없음), 그 아래 빈 줄 하나
 #   · 제목류(개요 1~6): 17/15/13pt → **모두 13pt 굵게**, 위 간격 10pt → 4pt
 #   · 제목류 **앞에 빈 줄**, 제목 다음이 줄글이면 **뒤에도 빈 줄**
 #   · «#키워드 — 풀이» 줄: 굵게 → 보통 글씨
@@ -183,7 +183,8 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
     )
     if _bib:
         _p = _new_paragraph(doc)
-        _p.add_run(_bib, italic=True, size=10)
+        # 기울임 없이 (2026-12-15 연구자 요청 — 한글 글꼴의 기울임은 억지로 눕힌 글자라 흉하다).
+        _p.add_run(_bib)
         _apply_spacing(doc, alignment="right")
         _blank_line(doc)
 
