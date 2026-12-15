@@ -135,7 +135,8 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         _set_ea_font(_r)
 
     # ── 본문 라인 단위 변환 ──
-    lines = body.splitlines()
+    from services.diagram import flow_text
+    lines = flow_text(body).splitlines()     # 도식은 화살표 글 목록으로 (2026-12-15)
     i = 0
     while i < len(lines):
         ln = lines[i].rstrip()

@@ -121,6 +121,8 @@ def improve(path: Path) -> str:
     new_body = re.sub(rf"\n#{{2,3}} (?:{_alts})\n[\s\S]*$", "", new_body).rstrip()
     if keywords:
         new_body += "\n\n" + NI.md_heading("keywords") + "\n" + keywords
+    from services import diagram
+    new_body = diagram.keep(body, new_body)
 
     used = llm.effective_wiki_model()
     head = fm.rstrip()
