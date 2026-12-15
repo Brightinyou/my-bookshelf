@@ -150,7 +150,7 @@ class Helper(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp(prefix="mb small "))
         self.addCleanup(shutil.rmtree, tmp, True)
         root, stage = tmp / "My Bookshelf", tmp / "work" / "new"
-        old = "import pathlib\npathlib.Path(__file__).parents[1].joinpath('old_ran.txt').write_text('x')\n"
+        old = "import pathlib\npathlib.Path(__file__).parents[1].joinpath('old_ran.txt').write_text('x', encoding='utf-8')\n"
         for base, files in ((root, {"core/desktop.py": old, "core/gone.py": "old", "core/services/a.py": "old", "stop.bat": "old"}),
                             (stage, {"core/desktop.py": new_desktop, "core/services/a.py": "new", "core/services/b.py": "new",
                                      "stop.bat": "new", ".streamlit/config.toml": "new"})):
@@ -168,19 +168,19 @@ class Helper(unittest.TestCase):
 
     def test_success(self):
         root, res = self.run_helper("import pathlib\nr = pathlib.Path(__file__).parents[1]\n"
-                                    "assert (r / '_update_pending.txt').read_text() == 'v9.1.0'\n"
-                                    "(r / '_update_started.txt').write_text('v9.1.0')\n")
+                                    "assert (r / '_update_pending.txt').read_text(encoding='utf-8') == 'v9.1.0'\n"
+                                    "(r / '_update_started.txt').write_text('v9.1.0', encoding='utf-8')\n")
         self.assertEqual((res["ok"], res["target"]), (True, "v9.1.0"))
-        self.assertEqual((root / "core/services/a.py").read_text(), "new")
+        self.assertEqual((root / "core/services/a.py").read_text(encoding="utf-8"), "new")
         self.assertTrue((root / "core/services/b.py").exists() and (root / ".streamlit/config.toml").exists())
         self.assertFalse((root / "core/gone.py").exists())                  # 없어진 코드는 남기지 않는다
-        self.assertEqual((root / "stop.bat").read_text(), "new")
+        self.assertEqual((root / "stop.bat").read_text(encoding="utf-8"), "new")
         self.assertFalse((root / "_update_prev").exists() or (root / "_update_pending.txt").exists())
 
     def check_restored(self, root, res, reason):
         self.assertEqual((res["ok"], res["reason"]), (False, reason))
-        self.assertEqual((root / "core/services/a.py").read_text(), "old")
-        self.assertEqual((root / "stop.bat").read_text(), "old")
+        self.assertEqual((root / "core/services/a.py").read_text(encoding="utf-8"), "old")
+        self.assertEqual((root / "stop.bat").read_text(encoding="utf-8"), "old")
         self.assertTrue((root / "core/gone.py").exists())
         self.assertFalse((root / "core/services/b.py").exists() or (root / "_update_pending.txt").exists())
         import time
@@ -194,7 +194,7 @@ class Helper(unittest.TestCase):
         self.check_restored(*self.run_helper("raise SystemExit(1)\n"), "start")
 
     def test_bad_copy_is_rolled_back_without_starting_it(self):
-        self.check_restored(*self.run_helper("import pathlib; pathlib.Path(__file__).parents[1].joinpath('bad.txt').write_text('x')", True), "copy")
+        self.check_restored(*self.run_helper("import pathlib; pathlib.Path(__file__).parents[1].joinpath('bad.txt').write_text('x', encoding='utf-8')", True), "copy")
 
 
 if __name__ == "__main__":
