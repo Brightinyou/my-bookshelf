@@ -22,4 +22,5 @@ rhwp-python>=0.8
 olefile>=0.47
 
 # 위키 노트 → 한글(.hwpx) 내보내기 (Apache-2.0, 2026-08-09)
-python-hwpx>=6.0
+# 7.0 은 인자 이름이 바뀌어(paragraph_index → paragraph) 출력이 멈춘다 (2026-12-15)
+python-hwpx>=6.0,<7
