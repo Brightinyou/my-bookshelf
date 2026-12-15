@@ -1,0 +1,109 @@
+"""옵시디언·Word 도 한글 출력과 같은 머리 모양으로 (2026-12-15 연구자 요청).
+
+  · 옵시디언 노트: 제목 아래에 저자 줄이 보인다(오른쪽, 기울임 없음)
+  · Word: 제목 13pt 굵게 가운데 · 저자 줄 오른쪽 + 빈 줄 · 제목류 13pt 굵게 검정 ·
+          제목류 앞뒤 빈 줄 · «#키워드» 줄은 보통 글씨
+  · Word·한글로 바꿀 때 옵시디언용 저자 줄이 본문에 한 번 더 나오지 않는다
+"""
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # noqa: E401
+import _isolation  # noqa: F401,E402
+import tempfile
+import unittest
+from pathlib import Path
+
+from services import note_layout as nl
+
+try:
+    import docx  # noqa: F401
+    HAVE_DOCX = True
+except Exception:
+    HAVE_DOCX = False
+
+BIB = nl.bib_line("자크 엘륄(Jacques Ellul)", "1984", "Lanham: UPA")
+MD = f"""---
+title: 기술과 창세기 서두
+author: 자크 엘륄(Jacques Ellul)
+published: 1984
+publisher: "Lanham: UPA"
+---
+# 기술과 창세기 서두
+
+{BIB}
+
+첫 줄글 문단이다.
+
+## 핵심 키워드
+#기술 — 타락 이후의 수단이다.
+
+**요약:** 요약 줄글이다.
+
+## 주요 내용
+### 1. 첫 소제목
+소제목 아래 줄글.
+"""
+
+
+class BibLineTest(unittest.TestCase):
+    def test_obsidian_line_is_right_aligned_plain_text(self):
+        self.assertEqual(BIB, '<div align="right">자크 엘륄(Jacques Ellul) · 1984 · Lanham: UPA</div>')
+        self.assertNotIn("*", BIB)                       # 기울임 표시 없음
+        self.assertEqual(nl.bib_line("", "", ""), "")    # 넣을 것이 없으면 줄도 없다
+        self.assertEqual(nl.line_kind(BIB), "bib")
+
+    def test_hub_note_builder_puts_it_under_the_title(self):
+        src = (Path(nl.__file__).parent / "wiki.py").read_text(encoding="utf-8")
+        self.assertIn("_nl.bib_line(author, _published, _publisher)", src)
+        self.assertRegex(src, r'f"# \{stem\}", "",\s*\] \+ \(\[_bib_line, ""\] if _bib_line else \[\]\)')
+
+
+@unittest.skipUnless(HAVE_DOCX, "python-docx 가 없는 환경")
+class DocxLayoutTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from docx import Document
+        from services import docx_export as dx
+        cls.tmp = tempfile.TemporaryDirectory()
+        out = dx.note_md_to_docx(MD, Path(cls.tmp.name) / "t.docx")
+        cls.pars = Document(str(out)).paragraphs
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def idx(self, text):
+        return next(i for i, p in enumerate(self.pars) if p.text.startswith(text))
+
+    def test_title_13pt_bold_centered(self):
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        p = self.pars[0]
+        self.assertEqual((p.text, p.alignment), ("기술과 창세기 서두", WD_ALIGN_PARAGRAPH.CENTER))
+        self.assertEqual((p.runs[0].font.size.pt, p.runs[0].bold), (13.0, True))
+
+    def test_author_line_right_not_italic_once_then_blank(self):
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        p = self.pars[1]
+        self.assertEqual(p.text, "자크 엘륄(Jacques Ellul) · 1984 · Lanham: UPA")
+        self.assertEqual(p.alignment, WD_ALIGN_PARAGRAPH.RIGHT)
+        self.assertFalse(p.runs[0].italic)
+        self.assertEqual(self.pars[2].text, "")
+        self.assertEqual(sum("Jacques Ellul" in q.text for q in self.pars), 1)     # 본문에 또 나오지 않는다
+        self.assertFalse(any("<div" in q.text for q in self.pars))
+
+    def test_headings_are_13pt_bold_black(self):
+        heads = [p for p in self.pars if p.style.name.startswith("Heading")]
+        self.assertEqual(len(heads), 4)
+        for p in heads:
+            r = p.runs[0]
+            self.assertEqual((r.font.size.pt, r.bold, str(r.font.color.rgb)), (13.0, True, "000000"), p.text)
+
+    def test_blank_lines_around_headings_and_plain_keywords(self):
+        self.assertEqual(self.pars[self.idx("핵심 키워드") - 1].text, "")
+        self.assertTrue(self.pars[self.idx("핵심 키워드") + 1].text.startswith("#기술"))
+        self.assertFalse(self.pars[self.idx("#기술")].runs[0].bold)
+        self.assertEqual(self.pars[self.idx("요약:") - 1].text, "")
+        self.assertEqual(self.pars[self.idx("1. 첫 소제목") - 1].text, "주요 내용")
+        self.assertEqual(self.pars[self.idx("1. 첫 소제목") + 1].text, "")
+
+
+if __name__ == "__main__":
+    unittest.main()
