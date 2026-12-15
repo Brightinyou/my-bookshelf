@@ -164,8 +164,13 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         _blank()                    # 머리(제목·저자) 아래 한 줄 띄고 본문
 
     # ── 본문 라인 단위 변환 ──
+    # 도식은 그림으로 넣는다(2026-12-15 연구자 요청). 그리지 못한 것만 화살표 글 목록으로.
+    import io
+    from docx.shared import Mm
+    from services import diagram_image as _di
     from services.diagram import flow_text
-    lines = flow_text(body).splitlines()     # 도식은 화살표 글 목록으로 (2026-12-15)
+    body, _diagrams = _di.extract(body)
+    lines = flow_text(body).splitlines()
     i = 0
     prev = "start"
     _title_seen = False
@@ -173,6 +178,14 @@ def note_md_to_docx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         ln = lines[i].rstrip()
         if not ln.strip():
             i += 1
+            continue
+        _dm = _di.MARK_RE.match(ln.strip())
+        if _dm:                     # 도식 그림 — 가운데에
+            _png, _w, _h = _diagrams[int(_dm.group(1))]
+            doc.add_picture(io.BytesIO(_png), width=Mm(_w))
+            doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+            i += 1
+            prev = "table"
             continue
         kind = line_kind(ln)
         if kind == "bib":           # 옵시디언 노트용 저자 줄 — 위에서 이미 만들었다

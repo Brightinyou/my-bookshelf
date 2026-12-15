@@ -175,8 +175,11 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         _blank_line(doc)            # 머리(제목·저자) 아래 한 줄 띄고 본문
 
     # ── 본문 라인 단위 변환 ──
+    # 도식은 그림으로 넣는다(2026-12-15 연구자 요청). 그리지 못한 것만 화살표 글 목록으로.
+    from services import diagram_image as _di
     from services.diagram import flow_text
-    lines = flow_text(body).splitlines()     # 도식은 화살표 글 목록으로 (2026-12-15)
+    body, _diagrams = _di.extract(body)
+    lines = flow_text(body).splitlines()
     i = 0
     prev = "start"          # 바로 앞에 만든 것: start·heading·blank·table·quote·tag·bullet·prose
     _title_seen = False
@@ -184,6 +187,13 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         ln = lines[i].rstrip()
         if not ln.strip():
             i += 1
+            continue
+        _dm = _di.MARK_RE.match(ln.strip())
+        if _dm:                     # 도식 그림 — 가운데에
+            _png, _w, _h = _diagrams[int(_dm.group(1))]
+            doc.add_picture(_png, "png", width_mm=_w, height_mm=_h, align="center")
+            i += 1
+            prev = "table"
             continue
         kind = _line_kind(ln)
         if kind == "bib":           # 옵시디언 노트용 저자 줄 — 위에서 이미 만들었다
