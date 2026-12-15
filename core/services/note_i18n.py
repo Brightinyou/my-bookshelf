@@ -70,6 +70,12 @@ TABLE: dict[str, dict[str, str]] = {
         "fr": "Sujet", "es": "Tema", "it": "Tema", "pt": "Tema",
         "nl": "Onderwerp", "ru": "Тема",
     },
+    "terms": {
+        "ko": "용어 풀이", "en": "Terms explained", "ja": "用語の説明", "zh": "术语解释",
+        "de": "Begriffe erklärt", "fr": "Termes expliqués", "es": "Términos explicados",
+        "it": "Termini spiegati", "pt": "Termos explicados", "nl": "Begrippen uitgelegd",
+        "ru": "Пояснение терминов",
+    },
     "quote_raw": {
         "ko": "인용(본문 그대로)", "en": "Quote (verbatim)", "ja": "引用（原文のまま）",
         "zh": "引用（原文）", "de": "Zitat (wörtlich)", "fr": "Citation (texte original)",

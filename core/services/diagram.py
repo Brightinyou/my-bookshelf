@@ -19,6 +19,8 @@ from services import note_i18n as NI
 MAX_NODES = 12
 MAX_LABEL = 40
 MAX_EDGE_LABEL = 16
+MAX_TERMS = 6
+MAX_MEANING = 160
 
 # 역할 → 색. 글자색까지 정해 두어 옵시디언 밝은·어두운 화면 모두에서 읽힌다.
 STYLES = {
@@ -30,7 +32,7 @@ STYLES = {
 }
 
 PROMPT_FIELD = """,
-  "diagram": {"nodes": [{"id": "a", "label": "상자 글", "role": "start|key|point|result|limit"}], "edges": [{"from": "a", "to": "b", "label": "", "weak": false}]}"""
+  "diagram": {"nodes": [{"id": "a", "label": "상자 글", "role": "start|key|point|result|limit"}], "edges": [{"from": "a", "to": "b", "label": "", "weak": false}], "terms": [{"term": "어려운 말", "meaning": "쉬운 뜻풀이"}]}"""
 
 PROMPT_RULE = """
 [도식 — "diagram"]
@@ -41,6 +43,7 @@ PROMPT_RULE = """
 - ⭐ 화살표는 원문이 두 내용을 직접 이어 말할 때만 긋는다. 글에서 차례로 나온다는 이유만으로 잇지 않는다.
 - 화살표는 from에서 to로 읽는다. label을 붙이면 "from이 to를 (label)"로 읽어 뜻이 맞아야 한다 — 새 관점이 옛 관점을 비판하면 from이 새 관점이다.
 - edges의 label은 관계가 화살표만으로 분명하지 않을 때만 짧게 쓴다(예: 비판, 전제). 원문이 가능성으로만 말한 관계는 weak를 true로 둔다.
+- ⭐ terms: 도식의 상자·화살표 글에 나온 말 가운데 **고등학생이 모를 만한 용어**를 모두 풀이한다(없으면 빈 목록, 많아도 6개). term은 도식에 쓴 글자 그대로, meaning은 이 장에서 쓰인 뜻을 쉬운 말 한 문장(60자 안팎)으로 쓴다. 이 장에 뜻이 나오지 않으면 사전적인 뜻만 쓰고 끝에 "(일반적 뜻)"을 붙인다.
 - 관계나 흐름으로 그릴 만한 내용이 없으면 nodes와 edges를 빈 목록으로 둔다.
 """
 
@@ -115,18 +118,38 @@ def to_mermaid(data) -> str:
     return "\n".join(out)
 
 
-def section(code: str) -> str:
-    return f"{NI.md_heading('diagram')}\n\n```mermaid\n{code}\n```"
+def terms_md(data) -> str:
+    """도식 아래에 붙일 «용어 풀이» 목록. 도식에 실제로 나온 말만 싣는다."""
+    code = to_mermaid(data)
+    raw = data.get("terms") if code else None
+    if not isinstance(raw, list):
+        return ""
+    shown = re.sub(r"\s+", "", _unesc("\n".join(
+        ln for ln in code.splitlines() if _NODE.match(ln) or _EDGE.match(ln))))
+    out, seen = [], set()
+    for t in raw:
+        if not isinstance(t, dict):
+            continue
+        term, meaning = _clean(t.get("term"), MAX_LABEL), _clean(t.get("meaning"), MAX_MEANING)
+        key = re.sub(r"\s+", "", term)
+        if key and meaning and key in shown and key not in seen and len(out) < MAX_TERMS:
+            seen.add(key)
+            out.append(f"- **{term}** — {meaning}")
+    return f"**{NI.column('terms')}**\n\n" + "\n".join(out) if out else ""
 
 
-def insert(body: str, code: str) -> str:
+def section(code: str, terms: str = "") -> str:
+    return f"{NI.md_heading('diagram')}\n\n```mermaid\n{code}\n```" + (f"\n\n{terms}" if terms else "")
+
+
+def insert(body: str, code: str, terms: str = "") -> str:
     """도식 구획을 «주요 내용» 앞에 넣는다. 그 제목이 없으면 맨 앞."""
     if not code:
         return body
     lines = body.split("\n")
     at = next((i for i, ln in enumerate(lines) if NI.is_heading(ln, "main")), 0)
     head, tail = "\n".join(lines[:at]).rstrip(), "\n".join(lines[at:]).lstrip("\n")
-    return "\n\n".join(x for x in (head, section(code), tail) if x)
+    return "\n\n".join(x for x in (head, section(code, terms), tail) if x)
 
 
 def find(body: str) -> str:
@@ -135,13 +158,16 @@ def find(body: str) -> str:
 
 
 def keep(old_body: str, new_body: str) -> str:
-    """노트를 AI 로 다시 쓴 뒤에도 원래 도식을 그대로 지킨다."""
+    """노트를 AI 로 다시 쓴 뒤에도 원래 도식과 용어 풀이를 그대로 지킨다."""
     code = find(old_body)
     if not code:
         return new_body
     if find(new_body):
         return _SECTION_FENCE.sub(lambda _: f"```mermaid\n{code}\n```", new_body, count=1)
-    return insert(new_body, code)
+    tail = old_body[_SECTION_FENCE.search(old_body).end():].lstrip("\n")
+    title = next((f"**{v}**" for v in NI.TABLE["terms"].values() if tail.startswith(f"**{v}**")), "")
+    terms = re.match(re.escape(title) + r"\n+(?:- .+(?:\n|$))+", tail) if title else None
+    return insert(new_body, code, terms.group(0).rstrip() if terms else "")
 
 
 def flow_text(md: str) -> str:

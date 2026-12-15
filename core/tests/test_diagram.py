@@ -50,6 +50,21 @@ class Mermaid(unittest.TestCase):
         self.assertEqual(diagram.keep(body, body.replace("디커플링", "변조")).count("변조"), 0)
         self.assertEqual(diagram.keep(BODY, BODY), BODY)
 
+    def test_terms(self):
+        data = {**DATA, "terms": [
+            {"term": "크리스천 디커플링", "meaning": "신앙은 지키되 교회와는 거리를 두는 현상"},
+            {"term": "도식에 없는 말", "meaning": "빼야 한다"}, {"term": "심화", "meaning": ""}, None,
+            {"term": "크리스천디커플링", "meaning": "겹침"}, {"term": "개인화", "meaning": "각자 따로 함 (일반적 뜻)"}]}
+        terms = diagram.terms_md(data)
+        self.assertEqual(terms, "**용어 풀이**\n\n- **크리스천 디커플링** — 신앙은 지키되 교회와는 거리를 두는 현상\n"
+                                "- **개인화** — 각자 따로 함 (일반적 뜻)")
+        for bad in (None, {}, DATA, {**DATA, "terms": "x"}, {"nodes": [], "edges": [], "terms": data["terms"]}):
+            self.assertEqual(diagram.terms_md(bad), "")
+        body = diagram.insert(BODY, diagram.to_mermaid(data), terms)
+        self.assertIn(terms + "\n\n## 주요 내용", body)
+        self.assertIn(terms + "\n\n## 주요 내용", diagram.keep(body, BODY))
+        self.assertIn("- **개인화**", diagram.flow_text(body))
+
     def test_flow_text(self):
         txt = diagram.flow_text(diagram.insert(BODY, diagram.to_mermaid(DATA)))
         self.assertNotIn("mermaid", txt)
