@@ -1101,8 +1101,18 @@ def _do_update(info: dict) -> None:
         st.session_state["_update_error"] = _preflight_error
         st.rerun()
     st.markdown(f"### {tf('%s 설치 중', info.get('latest') or t('새 버전'))}")
-    st.info(t("설치 파일을 내려받는 중입니다…"))
+    _msg = st.empty()
     _bar = st.progress(0.0)
+    if info.get("small_url"):
+        _msg.info(t("바뀐 부분만 내려받아 확인하는 중입니다…"))
+        _stage, _why = updater.prepare_small(info, progress_cb=lambda f: _bar.progress(f))
+        if _stage:
+            _msg.empty()
+            st.success(t("확인 완료 — 앱을 닫고 업데이트합니다. 잠시 후 자동으로 다시 열립니다."))
+            if updater.launch_small_and_exit(_stage, info["latest"]):
+                st.stop()
+        _bar.progress(0.0)
+    _msg.info(t("설치 파일을 내려받는 중입니다…"))
     _path, _err = updater.download_installer(
         info.get("asset_url", ""), progress_cb=lambda f: _bar.progress(f))
     if not _path:

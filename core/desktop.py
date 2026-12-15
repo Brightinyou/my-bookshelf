@@ -749,6 +749,10 @@ def main() -> int:
             "Run setup.bat again or check whether security software blocked Python.",
         )
 
+    from services.small_update import mark_started
+    from version import APP_VERSION
+    mark_started(APP_VERSION)          # 작은 업데이트 직후라면 «떴다»고 알린다 — 안 뜨면 헬퍼가 되돌린다
+
     # WebView2 가 없으면 창이 비어 버린다 — 기본 브라우저로 대신 연다 (2026-09-30).
     if _needs_browser_fallback():
         return _run_in_browser(url, proc)
