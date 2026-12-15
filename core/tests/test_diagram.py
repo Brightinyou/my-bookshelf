@@ -40,15 +40,36 @@ class Mermaid(unittest.TestCase):
                     {"nodes": DATA["nodes"], "edges": []}):
             self.assertEqual(diagram.to_mermaid(bad), "")
 
-    def test_insert_before_main_and_keep(self):
+    def test_insert_before_main(self):
         code = diagram.to_mermaid(DATA)
         body = diagram.insert(BODY, code)
-        self.assertLess(body.index("## 개요"), body.index("## 한눈에 보기"))
-        self.assertLess(body.index("## 한눈에 보기"), body.index("## 주요 내용"))
+        self.assertLess(body.index("## 개요"), body.index("## 내용 흐름도"))
+        self.assertLess(body.index("## 내용 흐름도"), body.index("## 주요 내용"))
         self.assertEqual(diagram.insert(BODY, ""), BODY)
-        self.assertEqual(diagram.find(diagram.keep(body, BODY)), code)
-        self.assertEqual(diagram.keep(body, body.replace("디커플링", "변조")).count("변조"), 0)
-        self.assertEqual(diagram.keep(BODY, BODY), BODY)
+
+    def test_heading_gets_the_chapter_number(self):
+        body = diagram.insert(BODY, diagram.to_mermaid(DATA))
+        self.assertIn("## 3장 내용 흐름도\n\n```mermaid", diagram.titled(body, "03. Der Stellvertreter (대리자)"))
+        self.assertIn("## 내용 흐름도\n\n```mermaid", diagram.titled(body, "머리말"))
+        old = body.replace("## 내용 흐름도", "## 한눈에 보기")                    # 예전 요약 파일
+        self.assertIn("## 12장 내용 흐름도\n\n```mermaid", diagram.titled(old, "12. 끝 장"))
+        self.assertNotIn("한눈에 보기", diagram.titled(old, "12. 끝 장"))
+        self.assertEqual(diagram.titled(BODY, "03. 장"), BODY)
+
+    def test_hide_and_restore_around_a_rewrite(self):
+        code = diagram.to_mermaid(DATA)
+        one = diagram.insert(BODY, code, "**용어 풀이**\n\n- **개인화** — 각자 따로 함")
+        pic = "## 2장\n\n![[책 흐름도 02.png|600]]\n\n## 주요 내용\n글"
+        for body, n in ((one, 1), (pic, 1), (one + "\n\n" + pic, 2), (BODY, 0)):
+            hidden, kept = diagram.hide(body)
+            self.assertEqual(len(kept), n)
+            self.assertNotIn("mermaid", hidden)
+            self.assertNotIn("개인화", hidden)
+            self.assertEqual(diagram.restore(hidden, kept), body)
+        hidden, kept = diagram.hide(one)
+        self.assertEqual(diagram.find(diagram.restore(BODY, kept)), code)         # 하나뿐이면 다시 넣는다
+        hidden, kept = diagram.hide(one + "\n\n" + pic)
+        self.assertIsNone(diagram.restore(hidden.replace("⟦도식 2⟧", ""), kept))    # 여럿 중 빠지면 원본 유지
 
     def test_terms(self):
         data = {**DATA, "terms": [
@@ -62,7 +83,6 @@ class Mermaid(unittest.TestCase):
             self.assertEqual(diagram.terms_md(bad), "")
         body = diagram.insert(BODY, diagram.to_mermaid(data), terms)
         self.assertIn(terms + "\n\n## 주요 내용", body)
-        self.assertIn(terms + "\n\n## 주요 내용", diagram.keep(body, BODY))
         self.assertIn("- **개인화**", diagram.flow_text(body))
 
     def test_flow_text(self):

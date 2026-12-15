@@ -297,7 +297,7 @@ def build_docx_from_chapter_summaries(ws_name: str, stem: str, out_dir: Path) ->
     from services.wiki import build_wiki_from_chapter_summaries
     tmp = Path(tempfile.mkdtemp(prefix="mb_docx_"))
     try:
-        ok, msg = build_wiki_from_chapter_summaries(ws_name, stem, wiki_dir=tmp)
+        ok, msg = build_wiki_from_chapter_summaries(ws_name, stem, wiki_dir=tmp, pictures=False)
         if not ok:
             return False, msg
         md_path = Path(msg)

@@ -3681,7 +3681,7 @@ def _render_wiki_length_slider(widget_key: str):
     st.toggle(
         t("장마다 도식 넣기"), key=_dg_key, on_change=_wiki_diagram_cb, args=(_dg_key,),
         help=t("장의 핵심 개념과 논증 흐름을 상자와 화살표로 그려 요약에 넣습니다. "
-               "Obsidian에서는 그림으로, Word·한글에서는 화살표 글 목록으로 나옵니다. "
+               "Obsidian·Word·한글에 똑같은 그림으로 들어갑니다. "
                "다음 요약부터 적용됩니다."))
 
 

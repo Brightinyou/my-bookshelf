@@ -25,7 +25,7 @@ DATA = {"nodes": [{"id": "a", "label": "근대 이원론과 도구적 기술관"
                   {"from": "b", "to": "d"}, {"from": "c", "to": "d", "label": "뒷받침"}, {"from": "d", "to": "e"}]}
 CODE = diagram.to_mermaid(DATA)
 FONT = di.find_font()
-MD = "---\ntitle: 책\n---\n# 책\n\n## 한눈에 보기\n\n```mermaid\n" + CODE + "\n```\n\n## 주요 내용\n본문이다.\n"
+MD = "---\ntitle: 책\n---\n# 책\n\n## 내용 흐름도\n\n```mermaid\n" + CODE + "\n```\n\n## 주요 내용\n본문이다.\n"
 
 
 class ParseTest(unittest.TestCase):
@@ -68,19 +68,48 @@ class ParseTest(unittest.TestCase):
             edges = [(a, b, "말" * rnd.choice((0, 0, 2, 8, 16)), rnd.random() < 0.2) for a, b in sorted(pairs)]
             g = di.layout(nodes, edges, Font(di.FONT_PX), Font(di.LABEL_PX))
             boxes = list(g["rect"].items())
-            tags = [(x - Font(di.LABEL_PX).getlength(t) / 2, y - di.LABEL_PX / 2,
-                     x + Font(di.LABEL_PX).getlength(t) / 2, y + di.LABEL_PX / 2) for x, y, t in g["labels"]]
+            wide = lambda ts: max(Font(di.LABEL_PX).getlength(t) for t in ts) / 2
+            tags = [(x - wide(ts), y - di.LABEL_PX * 0.6 * len(ts), x + wide(ts), y + di.LABEL_PX * 0.6 * len(ts))
+                    for x, y, ts in g["labels"]]
             areas = [r for _, r in boxes] + tags
             for i, p in enumerate(areas):
                 self.assertTrue(p[0] >= 0 and p[1] >= 0 and p[2] <= g["width"] and p[3] <= g["height"], case)
                 for q in areas[i + 1:]:
                     self.assertFalse(p[0] < q[2] and q[0] < p[2] and p[1] < q[3] and q[1] < p[3], case)
             for (path, _weak), (a, b, *_) in zip(g["paths"], edges):
-                for p0, p1 in zip(di._rounded(path), di._rounded(path)[1:]):
+                for p0, p1 in (path[:2], path[-2:]):
+                    self.assertEqual(p0[0], p1[0], case)                           # 상자에서는 곧게 나가고 들어온다
+                path = di._rounded(path)
+                for p0, p1 in zip(path, path[1:]):
                     for t in range(21):
                         x, y = (p0[c] + (p1[c] - p0[c]) * t / 20 for c in (0, 1))
                         for k, (x0, y0, x1, y1) in boxes:
                             self.assertFalse(k not in (a, b) and x0 < x < x1 and y0 < y < y1, (case, a, b, k))
+            # 두 화살표가 같은 자리에 포개져 한 선처럼 보이지 않는다(엇갈리는 한 점은 괜찮다)
+            lines = [p for p, _w in g["paths"]]
+            for n, one in enumerate(lines):
+                for two in lines[n + 1:]:
+                    for p0, p1 in zip(one, one[1:]):
+                        near = [di._apart((p0[0] + (p1[0] - p0[0]) * t / 10, p0[1] + (p1[1] - p0[1]) * t / 10), two) < 2 * di.S
+                                for t in range(11)]
+                        self.assertLess(sum(near), 6, case)
+
+    def test_wide_diagram_is_narrowed_by_wrapping_up_to_three_lines(self):
+        class Font:
+            def __init__(self, px): self.px = px
+            def getlength(self, t): return len(t) * self.px * 0.9
+        font, small = Font(di.FONT_PX), Font(di.LABEL_PX)
+        long = "대체 불가능한 인간의 정체성과 책임"
+        nodes = {"top": ("대리", "key"), **{f"n{i}": (f"{long} {i}", "point") for i in range(4)}}
+        edges = [(f"n{i}", "top", "그 자리에 잠시 서 주는 사람", False) for i in range(4)]
+        wide = di._layout(nodes, edges, font, small, *di._LEVELS[0])
+        got = di.layout(nodes, edges, font, small)
+        self.assertLess(got["width"], wide["width"] * 0.85)
+        texts = [b[0] for b in got["box"].values()] + [ts for *_, ts in got["labels"]]
+        self.assertTrue(all(1 <= len(ts) <= 3 for ts in texts))
+        self.assertIn(long, {" ".join(b[0])[:-2] for b in got["box"].values()})      # 낱말은 쪼개지 않는다
+        few = {"a": ("짧은 글", "point"), "b": ("또 하나", "point")}
+        self.assertEqual(len(di.layout(few, [("a", "b", "", False)], font, small)["box"]["a"][0]), 1)
 
     def test_size_never_exceeds_the_text_area(self):
         self.assertEqual(di.size_mm(1734, 929)[0], 150.0)
@@ -117,6 +146,15 @@ class RenderTest(unittest.TestCase):
         with mock.patch.object(di, "render_png", side_effect=ValueError("x")):
             body, images = di.extract(MD)
         self.assertEqual((body, images), (MD, []))
+
+    def test_obsidian_gets_the_very_same_picture(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = di.embed(MD, Path(d) / "책", "책: 제목 #1 [부]")
+            self.assertIn("![[책 제목 1 부 흐름도 01.png|", out)
+            self.assertNotIn("mermaid", out)
+            self.assertEqual((Path(d) / "책" / "책 제목 1 부 흐름도 01.png").read_bytes(), di.extract(MD)[1][0][0])
+            with mock.patch.object(di, "render_png", return_value=None):
+                self.assertEqual(di.embed(MD, Path(d) / "x", "책"), MD)      # 못 그리면 Mermaid 그대로
 
     def test_extract_replaces_the_fence_with_a_marker(self):
         body, images = di.extract(MD)

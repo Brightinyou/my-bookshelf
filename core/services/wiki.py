@@ -17,7 +17,7 @@ from services.chapters import (
     load_overview_file, load_summary_file, summarize_book_overview,
 )
 from services.common import append_log, open_path
-from services import numbering
+from services import diagram, diagram_image, numbering
 
 WIKI_DIR      = cfg.WIKI_DIR
 RAW_DIR       = cfg.RAW_DIR
@@ -398,6 +398,10 @@ def build_single_chapter_wiki(ws_name: str, stem: str, summary_path: Path, wiki_
 
     book_link = "[[" + _gw.make_filename(_gw.nfc(stem))[:-3] + "]]"
     note_title = f"{stem} — {ch_title}"
+    _files = [f for f in list_summary_files(ch_dir)]
+    _heads = numbering.headings([(numbering.file_number(f.stem), _re.sub(r"^\d+_", "", f.stem.replace("_wiki", "")))
+                                 for f in _files])
+    body = diagram.titled(body, next((h for f, h in zip(_files, _heads) if f == json_path), ""))
 
     lines = [
         "---", f"title: {note_title}", f"book: {stem}",
@@ -416,11 +420,12 @@ def build_single_chapter_wiki(ws_name: str, stem: str, summary_path: Path, wiki_
     book_folder = _wdir / _re.sub(r'[/\\:*?"<>|]', '_', stem).strip()
     book_folder.mkdir(parents=True, exist_ok=True)
     out_path = book_folder / fname
-    out_path.write_text("\n".join(lines), encoding="utf-8")
+    out_path.write_text(diagram_image.embed("\n".join(lines), book_folder, note_title), encoding="utf-8")
     return True, str(out_path)
 
 
-def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | None = None) -> tuple[bool, str]:
+def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | None = None,
+                                      pictures: bool = True) -> tuple[bool, str]:
     """챕터 요약(_wiki.md, 구형 _wiki.json)들 → 옵시디언 위키 노트 생성. (ok, path or msg)."""
     try:
         import chapter_wiki as _cw
@@ -457,6 +462,7 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
         return False, "유효한 요약 없음"
     for s, head in zip(sections, numbering.headings([(s["file_no"], s["title"]) for s in sections])):
         s["head"] = numbering.bilingual(head, s["title_tr"])        # 머리말류는 번호 없이, 1장이 01 (2026-12-15)
+        s["body"] = diagram.titled(s["body"], head)
     # 책 전체요약: _overview.md가 있으면 그대로 사용 (요약 단계에서 생성·수정한
     # 것을 존중 — 2026-07-07). 없으면 즉석 생성 후 편집 가능하게 저장해 둔다.
     ov_file = find_overview_file(ws_name, stem)
@@ -574,7 +580,10 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
     # 전체 요약 노트는 보관함(Vault) 루트에 저장 (폴더 브라우징 시 책 목록 한눈에)
     _wdir.mkdir(parents=True, exist_ok=True)
     out_path = _wdir / _gw.make_filename(_gw.nfc(stem))
-    out_path.write_text("\n".join(lines), encoding="utf-8")
+    note = "\n".join(lines)
+    if pictures:        # Word·한글은 Mermaid 를 받아 같은 그림을 문서 안에 넣는다
+        note = diagram_image.embed(note, _book_folder, stem)
+    out_path.write_text(note, encoding="utf-8")
     _gw.mark_done(_gw.nfc(stem + ".txt"))
     append_log(f"단계별 Wiki 생성 완료: {out_path.name}")
     return True, str(out_path)

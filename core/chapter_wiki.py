@@ -1043,8 +1043,9 @@ def process_book(stem, mode="auto", txt_path=None):
         # 노트가 만들어지므로 여기서 멈춘다.
         print(f"   ⚠️ {book}: 요약할 본문이 없다 — 노트를 만들지 않는다", flush=True)
         return {"mode": mode, "chapters": 0, "cat": "", "error": "본문이 비어 있어 요약하지 않았습니다."}
-    from services import numbering
+    from services import diagram, diagram_image, numbering
     for s, head in zip(sections, numbering.headings([(s["idx"], s["title"]) for s in sections])):
+        s["body"] = diagram.titled(s["body"], head)
         s["head"] = numbering.bilingual(head, s["title_tr"])        # 머리말류는 번호 없이, 1장이 01 (2026-12-15)
     ov = generate_overview(book, sections)
     cat = (ov.get("category") or "기타").split("|")[0].strip()
@@ -1053,7 +1054,8 @@ def process_book(stem, mode="auto", txt_path=None):
     out_cat.mkdir(parents=True, exist_ok=True)
     a_path = out_cat / gw.make_filename(book)
     if mode == "A":
-        a_path.write_text(inline_a_note(book, cat, ov, sections, source_meta), encoding="utf-8")
+        a_path.write_text(diagram_image.embed(inline_a_note(book, cat, ov, sections, source_meta),
+                                              out_cat / book, book), encoding="utf-8")
         return {"mode": "A", "chapters": len(sections), "cat": cat, "a": str(a_path)}
     # full / add → 장별 B 노트
     bookdir = out_cat / book
@@ -1061,7 +1063,8 @@ def process_book(stem, mode="auto", txt_path=None):
     items = []
     for s in sections:
         fn = _chap_filename(s["idx"], s["title"])
-        (bookdir / fn).write_text(chapter_note_md(book, book, s, cat, ov, source_meta), encoding="utf-8")
+        (bookdir / fn).write_text(diagram_image.embed(chapter_note_md(book, book, s, cat, ov, source_meta),
+                                                      bookdir, f"{book} {fn[:-3]}"), encoding="utf-8")
         items.append((s["head"], fn, s["summary"]))
     if mode == "add":
         if not a_path.exists():

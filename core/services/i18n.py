@@ -1007,10 +1007,10 @@ _EN.update({
     "요약 분량": "Summary length",
     "장마다 도식 넣기": "Add a diagram to each chapter",
     "장의 핵심 개념과 논증 흐름을 상자와 화살표로 그려 요약에 넣습니다. "
-    "Obsidian에서는 그림으로, Word·한글에서는 화살표 글 목록으로 나옵니다. "
+    "Obsidian·Word·한글에 똑같은 그림으로 들어갑니다. "
     "다음 요약부터 적용됩니다.":
         "Draws each chapter's key concepts and argument as boxes and arrows. "
-        "Shown as a diagram in Obsidian and as an arrow list in Word and HWPX. "
+        "The same picture goes into Obsidian, Word and HWPX. "
         "Applies from the next summary.",
     "요약 분량 (원문 대비 %)": "Summary length (% of source)",
     ":material/tune: 요약 분량 조절": ":material/tune: Adjust summary length",
