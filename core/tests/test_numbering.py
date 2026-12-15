@@ -103,6 +103,7 @@ class Notes(unittest.TestCase):
             (root / "책" / "책_전체요약.md").write_text("---\nbook: 책\n---\n> **요약:** 전체\n\n소개\n", encoding="utf-8")
             with mock.patch.object(cfg, "CHAPTERS_DIR", root), \
                  mock.patch.object(cw.gw, "mark_done"), \
+                 mock.patch("services.book_diagram.generate", return_value=""), \
                  mock.patch.object(cw, "generate_overview", return_value={"summary": "전체", "intro": "소개"}):
                 ok, msg = wiki.build_wiki_from_chapter_summaries("default", "책", wiki_dir=out)
             self.assertTrue(ok, msg)
