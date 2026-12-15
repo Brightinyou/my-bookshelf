@@ -528,8 +528,19 @@ def _render_error_notice() -> None:
     """새 오류가 로그에 남았으면 설정 화면 맨 위에 작은 안내 띠를 둔다 — 팝업이 아니다
     (2026-10-30 연구자 요청 — "오류 발생시 로그파일과 함께 개발자에게 이메일").
     ★메뉴·작업 화면에는 띄우지 않는다 (2026-10-30 연구자 요청 — "메뉴마다 띄울 필요는
-    없고, 설정창에만 두자"). 누르면 아래 «오류 보고» 칸이 펼쳐진다. 이미 본 오류(시각
-    기준)는 다시 알리지 않는다."""
+    없고, 설정창에만 두자"). 누르면 **그 자리에서** 보고 칸이 열린다 — 예전에는 화면 맨
+    아래 칸만 펼쳐져 아무 일도 없는 것처럼 보였다 (2026-12-15 연구자 보고). 이미 본
+    오류(시각 기준)는 다시 알리지 않는다."""
+    if st.session_state.get("_bug_report_here"):
+        with st.container(border=True, key="error_report_here"):
+            st.markdown("#### :material/bug_report: " + t("오류 보고"))
+            _render_bug_report_body()
+            if st.button(t("닫기"), key="err_report_close", width="stretch"):
+                llm.set_pref("bug_seen_stamp", bugreport.last_error_stamp())
+                for _k in ("_bug_report_here", "_bug_last"):
+                    st.session_state.pop(_k, None)
+                st.rerun()
+        return
     _stamp = bugreport.last_error_stamp()
     _seen = llm.get_pref("bug_seen_stamp", None)
     if _seen is None:
@@ -544,7 +555,7 @@ def _render_error_notice() -> None:
         _c1, _c2 = st.columns(2)
         if _c1.button(t("오류 보고하기"), icon=":material/mail:", key="err_notice_report",
                       type="primary", width="stretch"):
-            st.session_state["_open_bug_report"] = True
+            st.session_state["_bug_report_here"] = True
             st.rerun()
         if _c2.button(t("닫기"), key="err_notice_close", width="stretch"):
             llm.set_pref("bug_seen_stamp", _stamp)
@@ -1211,9 +1222,17 @@ def _render_rollback_panel() -> None:
 
 
 def _render_bug_report_panel() -> None:
+    """설정 아래쪽의 «오류 보고» 칸. 위쪽 알림에서 이미 열었으면 두 번 그리지 않는다."""
+    if st.session_state.get("_bug_report_here"):
+        st.caption(t("위쪽 «오류 보고» 칸이 열려 있습니다."))
+        return
+    with st.expander(t("개발자에게 오류 알리기 (로그 첨부)"), icon=":material/bug_report:"):
+        _render_bug_report_body()
+
+
+def _render_bug_report_body() -> None:
     """개발자에게 오류 알리기 — 가린 로그 묶음(zip)을 만들고 메일 창을 연다."""
-    with st.expander(t("개발자에게 오류 알리기 (로그 첨부)"), icon=":material/bug_report:",
-                     expanded=bool(st.session_state.pop("_open_bug_report", False))):
+    with st.container():
         _errs = bugreport.recent_errors(10)
         if _errs:
             st.caption(t("최근 오류 기록"))
@@ -1242,6 +1261,9 @@ def _render_bug_report_panel() -> None:
             if _opened:
                 st.info(t("메일 창이 열렸습니다. 탐색기에서 골라 둔 zip 파일을 메일에 끌어다 붙인 뒤 "
                           "[보내기]를 누르세요."))
+                # 메일 링크가 브라우저에 연결된 컴퓨터는 창이 안 떠도 성공으로 보인다
+                st.caption(tf("메일 창이 보이지 않으면 쓰시는 메일에서 %s 앞으로 새 메일을 쓰고 위 zip 파일을 붙여 주세요.",
+                              bugreport.helper.FEEDBACK_EMAIL))
             else:
                 st.warning(tf("메일 프로그램을 열지 못했습니다. %s 앞으로 직접 메일을 쓰고 위 zip 파일을 붙여 주세요.",
                               bugreport.helper.FEEDBACK_EMAIL))

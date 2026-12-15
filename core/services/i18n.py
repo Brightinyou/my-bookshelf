@@ -117,6 +117,9 @@ _EN: dict[str, str] = {
     # 업데이트 안내·되돌리기·오류 보고 (2026-10-30)
     '새 버전 있음': 'new version available',
     '%s 설치 중': 'Installing %s',
+    "위쪽 «오류 보고» 칸이 열려 있습니다.": "The report panel is already open at the top of this screen.",
+    "메일 창이 보이지 않으면 쓰시는 메일에서 %s 앞으로 새 메일을 쓰고 위 zip 파일을 붙여 주세요.":
+        "If no mail window appears, write a new email to %s in your usual mail service and attach the zip file above.",
     '오류가 기록되었습니다. 로그와 함께 개발자에게 알릴 수 있습니다.': 'An error was logged. You can report it to the developer together with the logs.',
     '오류 보고하기': 'Report error',
     '새 버전 %s 이(가) 나왔습니다': 'New version %s is available',
