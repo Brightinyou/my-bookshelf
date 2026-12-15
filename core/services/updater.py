@@ -18,6 +18,7 @@ SmartScreen·Gatekeeper 재경고 없이 곧바로 실행된다.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -160,6 +161,23 @@ def list_releases(timeout: int = 6, limit: int = 20) -> tuple[list[dict], str]:
         })
     out.sort(key=lambda r: _parse_ver(r["tag"]), reverse=True)
     return out, ""
+
+
+def notes_for(text: str, lang: str) -> str:
+    """릴리스 노트는 한국어 다음에 영어(«## What's changed»)를 이어 쓴다 — 화면 언어 쪽만 고른다."""
+    parts = re.split(r"(?mi)^## What['’]s changed[ \t]*\r?$", text or "", maxsplit=1)
+    if len(parts) == 2:
+        picked = parts[1] if lang == "en" else parts[0]
+        if picked.strip():
+            return re.sub(r"(?m)^\*\*Full Changelog\*\*.*$", "", picked).strip()
+    return (text or "").strip()
+
+
+def earlier_releases(latest: str, count: int = 3) -> list[dict]:
+    """새 버전 바로 앞의 릴리스 몇 개 — 업데이트 안내에 함께 보여 준다 (2026-12-15 연구자 요청)."""
+    rels, _err = list_releases(limit=12)
+    top = _parse_ver(latest)
+    return [r for r in rels if _parse_ver(r["tag"]) < top][:count]
 
 
 def rollback_candidates(releases: list[dict]) -> list[dict]:

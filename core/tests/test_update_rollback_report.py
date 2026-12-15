@@ -70,6 +70,40 @@ class RollbackListTest(unittest.TestCase):
         self.assertIn("offline", err)
 
 
+class UpdateHistoryTest(unittest.TestCase):
+    """업데이트 안내에 새 버전과 그 앞 3개의 바뀐 내용을 보인다 (2026-12-15 연구자 요청)."""
+    BOTH = "## 바뀐 점\n- 한글\n\n## What's changed\n- english\n\n**Full Changelog**: https://x"
+
+    def test_notes_follow_the_screen_language(self):
+        self.assertEqual(updater.notes_for(self.BOTH, "ko"), "## 바뀐 점\n- 한글")
+        self.assertEqual(updater.notes_for(self.BOTH, "en"), "- english")
+        self.assertEqual(updater.notes_for("## What's changed\n- only english", "ko"), "## What's changed\n- only english")
+        self.assertEqual(updater.notes_for(None, "ko"), "")
+
+    def test_three_releases_before_the_new_one(self):
+        rels = [{"tag": f"v1.6.{n}"} for n in (3, 2, 1, 0)] + [{"tag": "v1.5.8"}, {"tag": "v1.5.7"}]
+        with patch.object(updater, "list_releases", return_value=(rels, "")):
+            self.assertEqual([r["tag"] for r in updater.earlier_releases("v1.6.2")], ["v1.6.1", "v1.6.0", "v1.5.8"])
+        with patch.object(updater, "list_releases", return_value=([], "offline")):
+            self.assertEqual(updater.earlier_releases("v1.6.2"), [])
+
+    def test_settings_screen_shows_them(self):
+        from streamlit.testing.v1 import AppTest
+        info = {"available": True, "current": "v1.6.0", "latest": "v1.6.2", "notes": self.BOTH, "page_url": "", "asset_url": "u"}
+        old = [{"tag": t, "published": "2026-12-12", "notes": f"## 바뀐 점\n- {t} 내용"} for t in ("v1.6.1", "v1.6.0", "v1.5.8")]
+        with patch.object(updater, "check_for_update", return_value=info), patch.object(updater, "earlier_releases", return_value=old):
+            at = AppTest.from_file(str(CORE / "pipeline_app.py"), default_timeout=90)
+            at.session_state["active_view"] = "settings"
+            at.run()
+        self.assertFalse(at.exception)
+        text = "\n".join(m.value for m in at.markdown)
+        self.assertIn("- 한글", text)
+        self.assertNotIn("english", text)
+        for r in old:
+            self.assertIn(f"{r['tag']} 내용", text)
+        self.assertIn("v1.6.0 · 2026-12-12 · 지금 쓰는 버전", [e.label for e in at.expander])
+
+
 class NoUpdatePopupTest(unittest.TestCase):
     """업데이트는 팝업이 아니라 설정 화면 안내로만 알린다 (2026-10-30 연구자 요청)."""
 

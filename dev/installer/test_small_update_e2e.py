@@ -31,7 +31,7 @@ def version() -> str:
 def running() -> int:
     ps = ("(Get-Process | Where-Object { $_.Path -and $_.Path.ToLower().StartsWith('%s\\') } | Measure-Object).Count"
           % str(root).lower())
-    return int(subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True).stdout or 0)
+    return int(subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout or 0)
 
 
 def update(new: str, break_it: bool) -> dict:
