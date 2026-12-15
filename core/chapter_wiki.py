@@ -757,10 +757,10 @@ def _lang_rules() -> dict:
     tgt = language_name(code) or "한국어"
     if code == "ko":
         rule = ("반드시 한국어로만. 중국어·영어 문장 금지(고유명사 원어 병기 허용). "
-                "평서형 학술체(~한다/~이다), 높임말 금지.")
+                "평서형(~한다/~이다), 높임말 금지.")
     else:
         rule = (f"반드시 {tgt}로만 쓴다(고유명사 원어 병기 허용). "
-                f"{tgt}의 학술 문어체로 쓰고, 구어체·홍보체를 쓰지 않는다.")
+                f"{tgt}의 쉬운 문어체로 쓰고, 구어체·홍보체를 쓰지 않는다.")
     from services import note_i18n as NI
     return {"tgt": tgt, "lang_rule": rule,
             "h_overview": NI.heading("overview", code), "h_main": NI.heading("main", code),
@@ -786,13 +786,14 @@ CHAPTER_PROMPT = """당신은 신학·인문학 학술 사서입니다. 아래�
 - ⭐ 주제만 나열하지 말고 실제 주장·논거·결론을 구체적으로 담되, 원문의 범위를 넓히지 않는다. "~를 모색한다/다룬다/분석한다"로 끝내지 말 것.
 - ⭐⭐ 장 전체를 끝까지 고르게 다룬다. 원문에 소제목(절)이 있으면 그 구조를 따라 소제목을 세우고, 소제목 개수와 분량을 각 절의 원문 분량에 비례해 배분한다 — 원문의 절반을 차지하는 절이 요약에서 한두 항목으로 뭉개지면 안 된다. 앞부분에 소제목을 다 쓰고 뒷부분을 한 항목에 몰아넣지 말 것. 원문에 소제목이 없어도 뒷부분의 실천 방법·절차·단계 나열(예: 다섯 가지 방법)은 앞부분의 논증과 같은 비중으로 항목을 나눈다.
 - ⭐ 저자의 목소리와 논증의 결을 보존한다. 1인칭 경험·질문·유보·가능성("~일 수 있다", "어떻게 ~할 것인가")이 논지에 중요하면 평서문으로 단정하거나 일반론으로 바꾸지 말고, "글은 ~을 묻는다" 또는 "게이츠는 자신의 경험을 바탕으로 ~라고 본다"처럼 출처를 밝혀 유지한다.
-- ⭐ 저자의 문체를 요약문에도 최대한 살린다. 원문의 어투(단정적/조심스러운/구어체적/격식체), 즐겨 쓰는 표현과 비유, 문장 리듬을 관찰해 요약 문장에 반영한다 — 모든 책을 똑같은 건조한 논문투로 획일화하지 말 것.
+- ⭐ 저자의 문체를 요약문에도 최대한 살린다. 원문의 어투(단정적/조심스러운/구어체적/격식체), 즐겨 쓰는 표현과 비유, 문장 리듬을 관찰해 요약 문장에 반영한다 — 모든 책을 똑같은 건조한 논문투로 획일화하지 말 것. 단, 원문이 난해하면 아래의 «고등학생이 이해할 수 있게»가 먼저다.
 - ⭐⭐ "이 장은 ~라고 말한다/제시한다/다룬다", "이 글은 ~" 처럼 장(글) 자체를 문장의 주어로 삼아 여는 메타 서술을 쓰지 않는다. 주장·개념을 곧장 문장의 주어로 삼아 직접 서술한다 — 예: "이 장은 습관 형성을 다룬다" 대신 "습관은 작은 반복에서 시작된다"처럼 쓴다. 원문 저자의 1인칭 유보·질문을 표시할 때만 예외로 저자 이름이나 "화자"를 주어로 쓴다(예: "게이츠는 ~라고 본다").
 - ⭐ 원문이 명시하지 않은 인과관계나 세부 설명을 추론해 덧붙이지 않는다. 예: 원문에 없는 노동·존엄·자율성·정책 수단·특정 집단의 상황을 설명하지 말 것.
 - 이 장의 핵심 개념 정의, 논증 흐름, 근거·사례를 원문에 있는 범위에서 구체적으로. 책의 다른 장이나 무관한 주제는 끌어들이지 말 것.
 - ⭐ 구획 제목은 위 출력 형식에 적힌 그대로 쓴다. 임의로 바꾸거나 다른 말로 옮기지 말 것 — 프로그램이 이 제목으로 구획을 찾는다.
 - ⭐ 전문 용어는 처음 나올 때 {tgt} 번역(원어) 순서로 병기 — 예: 대신함(substitution), 말함(le Dire). 이후에는 {tgt}만 쓴다.{gloss_hint}
-- ⭐ 해당 분야 훈련이 없는 독자도 따라오도록 풀어 쓴다: 한 문장에 한 개념, 긴 문장은 나누고, 어려운 개념은 일상어로 한 번 더 설명한다.
+- ⭐⭐ **고등학생이 혼자 읽고 이해할 수 있게 쓴다**(2026-12-15): 한 문장에 한 생각만 담고 긴 문장은 나눈다. 어려운 한자어·번역투 대신 일상어를 고른다. 꼭 필요한 전문 용어는 남기되 처음 나올 때 쉬운 말로 뜻을 풀어 준다. 앞뒤 문장이 왜 이어지는지 드러낸다.
+- ⭐ 쉽게 쓴다고 주장·논거·유보를 빼거나 단순하게 바꾸지 않는다. 낱말 뜻풀이 말고는 원문에 없는 설명·예시를 보태지 않는다. 인용문은 고치지 않는다.
 - ⭐ 앞선 사상가의 개념(예: 후설의 지향성, 하이데거의 존재 이해)은 먼저 그 개념이 무엇인지 한 문장으로 소개한 뒤에 그에 대한 비판·변형을 서술한다.
 - OCR 노이즈·판권·목차 등 본문 외 요소 제외.
 - 인용은 이 장 본문에 실제로 있는 깨끗한 문장 {n_cite}개를 정확히 그대로(지어내기 금지).
@@ -800,7 +801,8 @@ CHAPTER_PROMPT = """당신은 신학·인문학 학술 사서입니다. 아래�
 [출력] 아래 JSON으로만:
 {{
   "summary": "이 장의 핵심 주장·결론을 2~3문장으로, 원문의 화자·유보·질문 형식이 중요하면 보존하여 서술",
-  "author": "책의 저자 이름(본문·서지에서 확인될 때만. 확실치 않으면 빈 문자열)",
+  "author": "책의 저자 이름(본문·서지에서 확인될 때만. 저자가 {tgt} 이름이 아닌 외국인이면 «{tgt} 표기(원어 철자)» 형식으로 — 예: 자크 엘륄(Jacques Ellul). 원어 철자는 본문·서지에 적힌 그대로(두 표기가 같으면 한 번만 쓴다). 확실치 않으면 빈 문자열)",
+  "title_tr": "장 제목이 {tgt}가 아니면 제목만 {tgt}로 옮긴 것(번호·원어 병기·설명 없이, 본문의 용어와 같은 말로). 이미 {tgt}이면 빈 문자열",
   "body": "## {h_overview}\\n(이 장의 핵심 문제의식에서 출발해 어떤 주장을 거쳐 어떤 결론에 이르는지 {sent_ov}문장. 원문의 화자·질문·유보가 중요하면 보존하고, 원문 밖의 해석을 더하지 않는다.)\\n\\n## {h_main}\\n### (소제목 {n_sub}개 안팎)\\n(⭐ 분량 목표: '주요 내용' 전체를 원문(약 {src_chars}자)의 약 {pct}%인 약 {target_chars}자 분량으로 쓴다. 각 소제목은 대략 {per_sub}자 안팎으로, 원문에 실제 있는 개념 정의 → 논거·전제 → 근거·사례 → 결론 순서를 보존한다. 소제목은 원문의 절 구조와 각 절의 분량 비율을 따라 장 끝까지 고르게 배분한다(뒷부분 압축 금지). 원문에 없는 함의·평가·정책·배경 설명으로 분량을 채우지 말 것. 원문에 없는 내용을 쓸 바에는 더 짧게 쓸 것.)\\n\\n## {h_quotes}\\n| {c_topic} | {c_quote} |\\n|---|---|\\n\\n## {h_keywords}\\n(이 장에서 실제로 설명되거나 반복되는 핵심 개념 {n_kw}개만. 한 줄에 하나씩 '#키워드 — 원문 범위의 개념 해설 1문장' 형식. 원문에 없는 정의·효과를 더하지 말 것. 키워드는 공백 없는 {tgt}, 원어는 원문에 있을 때만 해설 쪽에 병기.)"{diagram_field}
 }}
 
@@ -855,17 +857,19 @@ def generate_chapter(book, chap_title, chap_text):
         if n_over:
             print(f"      ↳ 인용 {n_over}개는 길이/총량 상한으로 제외", flush=True)
         if draw:
-            data["body"] = diagram.insert(data["body"], diagram.to_mermaid(data.get("diagram")))
+            data["body"] = diagram.insert(data["body"], diagram.to_mermaid(data.get("diagram")),
+                                          diagram.terms_md(data.get("diagram")))
     return data
 
 OVERVIEW_PROMPT = """다음은 책 『{book}』를 장별로 요약한 것입니다. 이를 바탕으로 책 전체 개요를 쓰세요.
 {lang_rule} 핵심 주장과 결론 중심. 이것은 재해석이 아니라 장별 요약에 근거한 압축이다. 장 요약에 없는 배경지식·인과관계·평가·사례를 지어내지 말 것. 저자의 1인칭 경험, 질문, 유보, 조건부 결론이 책의 논지에 중요하면 단정적 일반론으로 바꾸지 말고 화자 또는 글의 관점을 밝혀 보존한다.
 "이 책은 ~라고 말한다/제시한다"처럼 책 자체를 주어로 삼아 여는 메타 서술을 쓰지 말 것 — 주장을 곧장 문장의 주어로 삼아 직접 서술한다. 원문 저자의 1인칭 유보·질문을 표시할 때만 예외로 저자 이름을 주어로 쓴다.
-전문 용어는 처음 나올 때 {tgt} 번역(원어) 병기. 해당 분야 훈련이 없는 독자도 읽도록 쉬운 문장으로 풀어 쓴다.
+전문 용어는 처음 나올 때 {tgt} 번역(원어) 병기. 고등학생이 혼자 읽고 이해할 수 있게 짧고 쉬운 문장으로 쓰고, 어려운 용어는 처음 나올 때 쉬운 말로 뜻을 풀어 준다. 쉽게 쓴다고 주장·유보를 빼거나 바꾸지 않는다.
 서지 정보(저자·출판사·출판일)는 아래 [책 원문 일부]의 표제지·판권면에서 우선 확인하고, 없으면 장 요약에서 확인한다. 어느 쪽에서도 확실하지 않으면 빈 문자열로 둔다(지어내기 금지).
 [출력] JSON only:
 {{ "category":"신학자|교회|윤리|AI개념|사회학 중 하나",
-   "author":"저자 이름. 확실치 않으면 빈 문자열",
+   "title":"이 책·글의 원래 제목 — [책 원문 일부]의 표제지·첫머리에 적힌 그대로(파일 이름이 아니다. 저자·학술지·연도는 빼고 제목만). 외국어 제목이면 «원제({tgt} 번역)» 형식으로 원제를 앞에 — 예: Technique and the Opening Chapters of Genesis(기술과 창세기의 첫 장들). 확실치 않으면 빈 문자열",
+   "author":"저자 이름. 저자가 {tgt} 이름이 아닌 외국인이면 «{tgt} 표기(원어 철자)» 형식으로 — 예: 자크 엘륄(Jacques Ellul). 원어 철자는 본문·서지에 적힌 그대로(두 표기가 같으면 한 번만 쓴다). 확실치 않으면 빈 문자열",
    "published_date":"출판일/발행일(원서가 아니라 이 판본 기준). YYYY-MM-DD 또는 YYYY. 확실치 않으면 빈 문자열",
    "publisher":"출판 지역(도시)과 출판사명을 '지역: 출판사' 형식으로 함께. 예: '고양: 도서출판 100', '서울: 그린비', 'New York: Oxford University Press'. 지역을 알 수 없으면 출판사명만 쓴다. 확실치 않으면 빈 문자열",
    "summary":"책 전체 2~3문장 요약. 화자·유보·조건이 중요하면 보존",
@@ -878,7 +882,7 @@ OVERVIEW_PROMPT = """다음은 책 『{book}』를 장별로 요약한 것입니
 
 def generate_overview(book, sections, head_text=""):
     intro_sent = _length_params(0)["intro_sent"]   # 책 개요 문장수도 pct에 연동
-    secs = "\n".join(f"{s['idx']}. {s['title']}: {s['summary']}" for s in sections)
+    secs = "\n".join(f"{s.get('head') or s['title']}: {s['summary']}" for s in sections)
     try:
         ov = _gen_json(OVERVIEW_PROMPT.format(
             book=book, secs=secs, intro_sent=intro_sent,
@@ -932,13 +936,13 @@ def chapter_note_md(book, stem, s, cat, ov=None, source_meta=None):
           + _source_frontmatter(ov, source_meta)
           + f"model: {llm.wiki_provider_model()[1]}\n" f"generated: {today}\n" "---\n\n")
     src = gw.make_filename(stem)[:-3]
-    return (fm + f"# {s['idx']:02d}. {s['title']}\n\n" + s["body"].strip()
+    return (fm + f"# {s['head']}\n\n" + s["body"].strip()
             + f"\n\n## 출처\n- 책 허브: [[{src}]]\n")
 
 def build_links_block(stem, items):
     out = [LINK_HEADER, ""]
-    for idx, title, fname, summary in items:
-        out.append(f"### {idx:02d}. {title}")
+    for head, fname, summary in items:
+        out.append(f"### {head}")
         if summary:
             out.append(summary)
         out.append(f"→ [[{stem}/{fname[:-3]}|전문 보기]]")
@@ -971,7 +975,7 @@ def inline_a_note(book, cat, ov, sections, source_meta=None):
           + f"model: {llm.wiki_provider_model()[1]}\n" f"generated: {today}\n" "mode: chapter(A)\n" "---\n\n")
     parts = [fm + f"# {book}\n", "## 책 개요", gw.nfc(ov.get("intro", "")).strip(), ""]
     for s in sections:
-        parts.append(f"## {s['idx']:02d}. {s['title']}")
+        parts.append(f"## {s['head']}")
         parts.append(_demote(s["body"].strip()))
         parts.append("")
     return "\n".join(parts)
@@ -1032,13 +1036,17 @@ def process_book(stem, mode="auto", txt_path=None):
             # 노트가 책 전체 개요까지 오염시킨다.
             print(f"      ↳ 건너뜀: {d['skipped']}", flush=True)
             continue
-        sections.append({"idx": i, "hint": ct, "title": title,
+        sections.append({"idx": i, "hint": ct, "title": title, "title_tr": str(d.get("title_tr") or ""),
                          "summary": gw.nfc(d.get("summary", "")), "body": gw.nfc(d.get("body", ""))})
     if not sections:
         # 전부 건너뛴 경우 — 원문이 비어 있는 책이다. 개요를 부르면 «내용 없음»
         # 노트가 만들어지므로 여기서 멈춘다.
         print(f"   ⚠️ {book}: 요약할 본문이 없다 — 노트를 만들지 않는다", flush=True)
         return {"mode": mode, "chapters": 0, "cat": "", "error": "본문이 비어 있어 요약하지 않았습니다."}
+    from services import diagram, diagram_image, numbering
+    for s, head in zip(sections, numbering.headings([(s["idx"], s["title"]) for s in sections])):
+        s["body"] = diagram.titled(s["body"], head)
+        s["head"] = numbering.bilingual(head, s["title_tr"])        # 머리말류는 번호 없이, 1장이 01 (2026-12-15)
     ov = generate_overview(book, sections)
     cat = (ov.get("category") or "기타").split("|")[0].strip()
     source_meta = smeta.pdf_dates_for_txt(txt) if txt else {}
@@ -1046,7 +1054,8 @@ def process_book(stem, mode="auto", txt_path=None):
     out_cat.mkdir(parents=True, exist_ok=True)
     a_path = out_cat / gw.make_filename(book)
     if mode == "A":
-        a_path.write_text(inline_a_note(book, cat, ov, sections, source_meta), encoding="utf-8")
+        a_path.write_text(diagram_image.embed(inline_a_note(book, cat, ov, sections, source_meta),
+                                              out_cat / book, book), encoding="utf-8")
         return {"mode": "A", "chapters": len(sections), "cat": cat, "a": str(a_path)}
     # full / add → 장별 B 노트
     bookdir = out_cat / book
@@ -1054,8 +1063,9 @@ def process_book(stem, mode="auto", txt_path=None):
     items = []
     for s in sections:
         fn = _chap_filename(s["idx"], s["title"])
-        (bookdir / fn).write_text(chapter_note_md(book, book, s, cat, ov, source_meta), encoding="utf-8")
-        items.append((s["idx"], s["title"], fn, s["summary"]))
+        (bookdir / fn).write_text(diagram_image.embed(chapter_note_md(book, book, s, cat, ov, source_meta),
+                                                      bookdir, f"{book} {fn[:-3]}"), encoding="utf-8")
+        items.append((s["head"], fn, s["summary"]))
     if mode == "add":
         if not a_path.exists():
             raise RuntimeError(f"A 노트 없음: {a_path} (먼저 A 생성)")

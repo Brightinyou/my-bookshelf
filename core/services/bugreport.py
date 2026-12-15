@@ -83,9 +83,12 @@ def recent_errors(n: int = 15) -> list[str]:
 
 def last_error_stamp() -> str:
     """가장 최근 오류 줄의 시각 «[YYYY-MM-DD HH:MM:SS]» — 새 오류가 생겼는지 가릴 때 쓴다."""
-    errs = recent_errors(1)
-    m = re.match(r"\[([^\]]+)\]", errs[0]) if errs else None
-    return m.group(1) if m else ""
+    # 여러 줄짜리 오류는 둘째 줄부터 시각이 없다 — 시각이 있는 줄까지 거슬러 올라간다 (2026-12-15)
+    for ln in reversed(recent_errors(200)):
+        m = re.match(r"\[(\d{4}-[^\]]+)\]", ln)
+        if m:
+            return m.group(1)
+    return ""
 
 
 def environment() -> str:

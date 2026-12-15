@@ -17,6 +17,7 @@ from services.chapters import (
     load_overview_file, load_summary_file, summarize_book_overview,
 )
 from services.common import append_log, open_path
+from services import diagram, diagram_image, numbering
 
 WIKI_DIR      = cfg.WIKI_DIR
 RAW_DIR       = cfg.RAW_DIR
@@ -397,12 +398,17 @@ def build_single_chapter_wiki(ws_name: str, stem: str, summary_path: Path, wiki_
 
     book_link = "[[" + _gw.make_filename(_gw.nfc(stem))[:-3] + "]]"
     note_title = f"{stem} — {ch_title}"
+    _files = [f for f in list_summary_files(ch_dir)]
+    _heads = numbering.headings([(numbering.file_number(f.stem), _re.sub(r"^\d+_", "", f.stem.replace("_wiki", "")))
+                                 for f in _files])
+    body = diagram.titled(body, next((h for f, h in zip(_files, _heads) if f == json_path), ""))
 
     lines = [
         "---", f"title: {note_title}", f"book: {stem}",
         f"chapter: {ch_title}", f"model: {model}",
         f"generated: {today}", "---", "",
-        f"# {ch_title}",
+        "# " + numbering.bilingual(ch_title, numbering.translated_title(
+            json_path.with_name(_re.sub(r"_wiki$", "", json_path.stem) + ".txt"))),
         f"> ← {book_link}" + (f"  |  {nav}" if nav else ""), "",
         f"**요약:** {summ}", "", body, "",
         "---",
@@ -414,11 +420,12 @@ def build_single_chapter_wiki(ws_name: str, stem: str, summary_path: Path, wiki_
     book_folder = _wdir / _re.sub(r'[/\\:*?"<>|]', '_', stem).strip()
     book_folder.mkdir(parents=True, exist_ok=True)
     out_path = book_folder / fname
-    out_path.write_text("\n".join(lines), encoding="utf-8")
+    out_path.write_text(diagram_image.embed("\n".join(lines), book_folder, note_title), encoding="utf-8")
     return True, str(out_path)
 
 
-def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | None = None) -> tuple[bool, str]:
+def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | None = None,
+                                      pictures: bool = True) -> tuple[bool, str]:
     """챕터 요약(_wiki.md, 구형 _wiki.json)들 → 옵시디언 위키 노트 생성. (ok, path or msg)."""
     try:
         import chapter_wiki as _cw
@@ -447,11 +454,15 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
         if d is None:
             continue
         title = _re.sub(r"^\d+_", "", jf.stem.replace("_wiki", ""))
-        sections.append({"idx": i, "title": title,
+        sections.append({"idx": i, "title": title, "file_no": numbering.file_number(jf.stem),
+                         "title_tr": numbering.translated_title(jf.with_name(_re.sub(r"_wiki$", "", jf.stem) + ".txt")),
                          "summary": d.get("summary", ""),
                          "body": d.get("body", "")})
     if not sections:
         return False, "유효한 요약 없음"
+    for s, head in zip(sections, numbering.headings([(s["file_no"], s["title"]) for s in sections])):
+        s["head"] = numbering.bilingual(head, s["title_tr"])        # 머리말류는 번호 없이, 1장이 01 (2026-12-15)
+        s["body"] = diagram.titled(s["body"], head)
     # 책 전체요약: _overview.md가 있으면 그대로 사용 (요약 단계에서 생성·수정한
     # 것을 존중 — 2026-07-07). 없으면 즉석 생성 후 편집 가능하게 저장해 둔다.
     ov_file = find_overview_file(ws_name, stem)
@@ -466,6 +477,14 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
     intro = ov.get("intro", "")
     summ  = ov.get("summary", "")
     author = (ov.get("author") or "").strip() or _author_from_stem(stem)
+    # 외국인 저자는 알파벳 이름까지 — «자크 엘륄(Jacques Ellul)» (2026-12-15 연구자 요청).
+    # 예전에 만든 전체요약은 한글 이름뿐이라, 원문에서 확인되는 철자만 한 번 채워 넣는다.
+    from services import author_name as _an
+    author = _an.ensure(ws_name, stem, author, ov_file)
+    # 제목은 파일 이름이 아니라 글의 원래 제목으로 (2026-12-15 연구자 요청). 원문에서 확인되지
+    # 않으면 예전처럼 파일 이름을 쓴다. 노트 파일 이름·링크는 그대로 stem 이다.
+    from services import work_title as _wt
+    shown_title = _wt.ensure(ws_name, stem, ov.get("title", ""), ov_file) or stem
     today = __import__("datetime").date.today().isoformat()
     # 전체요약을 만든 실제 모델을 이어받는다 (LLM 무호출 반영 시 'default' 방지)
     model = (ov.get("model") or "").strip() or llm.effective_wiki_model()
@@ -479,11 +498,14 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
         fname = _gw.make_filename(_gw.nfc(f"{stem} — {title}"))
         return (_book_folder / fname).exists() or (_wdir / fname).exists()
 
+    import source_metadata as _smeta
     tags_str = json.dumps([cat], ensure_ascii=False) if cat and cat != "기타" else "[]"
     lines = [
-        "---", f"title: {stem}", f"category: {cat}",
+        "---", f"title: {stem}",
+    ] + ([f'work_title: "{shown_title.replace(chr(34), chr(39))}"'] if shown_title != stem else []) + [
+        f"category: {cat}",
         f"tags: {tags_str}",
-        f"source: {stem}.txt",
+        f"source: {_smeta.original_name(stem)}",
     ]
     if author:
         lines.append(f"author: {author}")
@@ -493,9 +515,16 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
         lines.append(f"published: {_published}")
     if _publisher:
         lines.append(f'publisher: "{_publisher.replace(chr(34), chr(39))}"')
+    # 제목 아래에 저자 줄을 보이게 둔다 — «자크 엘륄(Jacques Ellul) · 1984 · 출판사», 오른쪽
+    # (2026-12-15 연구자 요청: 옵시디언·Word 에서도 한글 출력처럼). 머리말(속성)에만 있으면
+    # 읽기 화면에서 저자가 보이지 않는다.
+    from services import note_layout as _nl
+    _bib_line = _nl.bib_line(author, _published, _publisher)
     lines += [
         f"model: {model}", f"generated: {today}", "---", "",
-        f"# {stem}", "", intro, "", f"**요약:** {summ}", "",
+        f"# {shown_title}", "",
+    ] + ([_bib_line, ""] if _bib_line else []) + [
+        intro, "", f"**요약:** {summ}", "",
     ]
 
     # 챕터 목차 (개별 노트 있으면 ✅, 없으면 📄)
@@ -514,7 +543,7 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
         if exists:
             # 개별 노트 이미 있음 → 링크와 한 줄 요약만 (중복 방지)
             lines += [
-                f"## {s['idx']:02d}. {s['title']}",
+                f"## {s['head']}",
                 f"> 📄 {ch_note_link}",
                 "",
                 s["summary"], "",
@@ -522,7 +551,7 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
         else:
             # 개별 노트 없음 → 요약+본문 인라인 포함
             lines += [
-                f"## {s['idx']:02d}. {s['title']}",
+                f"## {s['head']}",
                 f"> {ch_note_link}",
                 "",
                 s["summary"], "",
@@ -552,7 +581,10 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
     # 전체 요약 노트는 보관함(Vault) 루트에 저장 (폴더 브라우징 시 책 목록 한눈에)
     _wdir.mkdir(parents=True, exist_ok=True)
     out_path = _wdir / _gw.make_filename(_gw.nfc(stem))
-    out_path.write_text("\n".join(lines), encoding="utf-8")
+    note = "\n".join(lines)
+    if pictures:        # Word·한글은 Mermaid 를 받아 같은 그림을 문서 안에 넣는다
+        note = diagram_image.embed(note, _book_folder, stem)
+    out_path.write_text(note, encoding="utf-8")
     _gw.mark_done(_gw.nfc(stem + ".txt"))
     append_log(f"단계별 Wiki 생성 완료: {out_path.name}")
     return True, str(out_path)

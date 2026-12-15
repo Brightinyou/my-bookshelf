@@ -117,6 +117,9 @@ _EN: dict[str, str] = {
     # 업데이트 안내·되돌리기·오류 보고 (2026-10-30)
     '새 버전 있음': 'new version available',
     '%s 설치 중': 'Installing %s',
+    "위쪽 «오류 보고» 칸이 열려 있습니다.": "The report panel is already open at the top of this screen.",
+    "메일 창이 보이지 않으면 쓰시는 메일에서 %s 앞으로 새 메일을 쓰고 위 zip 파일을 붙여 주세요.":
+        "If no mail window appears, write a new email to %s in your usual mail service and attach the zip file above.",
     '오류가 기록되었습니다. 로그와 함께 개발자에게 알릴 수 있습니다.': 'An error was logged. You can report it to the developer together with the logs.',
     '오류 보고하기': 'Report error',
     '새 버전 %s 이(가) 나왔습니다': 'New version %s is available',
@@ -1007,10 +1010,10 @@ _EN.update({
     "요약 분량": "Summary length",
     "장마다 도식 넣기": "Add a diagram to each chapter",
     "장의 핵심 개념과 논증 흐름을 상자와 화살표로 그려 요약에 넣습니다. "
-    "Obsidian에서는 그림으로, Word·한글에서는 화살표 글 목록으로 나옵니다. "
+    "Obsidian·Word·한글에 똑같은 그림으로 들어갑니다. "
     "다음 요약부터 적용됩니다.":
         "Draws each chapter's key concepts and argument as boxes and arrows. "
-        "Shown as a diagram in Obsidian and as an arrow list in Word and HWPX. "
+        "The same picture goes into Obsidian, Word and HWPX. "
         "Applies from the next summary.",
     "요약 분량 (원문 대비 %)": "Summary length (% of source)",
     ":material/tune: 요약 분량 조절": ":material/tune: Adjust summary length",

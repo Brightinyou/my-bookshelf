@@ -67,6 +67,22 @@ def find_source_pdf(txt_path: Path) -> Path | None:
         return None
 
 
+def original_name(stem: str) -> str:
+    """노트의 source 에 적을 원본 파일 이름 — 변환된 TXT 가 아니라 처음 넣은 파일 (2026-12-15 연구자 요청).
+
+    PDF 를 먼저 찾고, 없으면 Word·한글·EPUB. 보관된 원본이 없으면 있는 그대로 TXT 이름을 적는다."""
+    import unicodedata
+    nfc = lambda s: unicodedata.normalize("NFC", s)
+    found: dict[str, str] = {}
+    try:
+        for p in cfg.PDF_DIR.rglob("*"):
+            if nfc(p.stem) == nfc(stem) and p.is_file():
+                found.setdefault(p.suffix.lower(), nfc(p.name))
+    except OSError:
+        pass
+    return next((found[x] for x in (".pdf", ".docx", ".hwp", ".hwpx", ".epub") if x in found), f"{nfc(stem)}.txt")
+
+
 def pdf_dates_for_pdf(pdf: Path) -> dict[str, str]:
     """Return PDF creation/modification dates for a PDF file."""
     exe = _pdfinfo_binary()

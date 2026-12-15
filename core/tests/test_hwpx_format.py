@@ -2,7 +2,7 @@
 
 연구자가 한글에서 직접 고친 본(«수정_기술과 창세기 서두_자크 엘륄…hwpx»)을 기준으로 삼는다.
 원본 출력과 견주어 달라진 것만 여기 못 박는다:
-  · 제목 13pt 굵게 가운데 · 저자 줄 오른쪽, 그 아래 빈 줄
+  · 제목 13pt 굵게 가운데 · 저자 줄 오른쪽(기울임 없음), 그 아래 빈 줄
   · 제목류는 수준과 상관없이 13pt 굵게, 위 간격 4pt
   · 제목류 앞에 빈 줄, 제목 다음이 줄글이면 뒤에도 빈 줄
   · «#키워드 — 풀이» 줄은 굵게 하지 않는다
@@ -101,12 +101,13 @@ class HwpxFormatTest(unittest.TestCase):
 
     def test_author_line_is_right_aligned_then_a_blank_line(self):
         self.assertEqual((self.rows[1]["text"], self.rows[1]["align"], self.rows[1]["chars"]),
-                         ("자크 엘륄", "RIGHT", [(10, False, True)]))
+                         ("자크 엘륄", "RIGHT", [(10, False, False)]))      # 기울임 없음
         self.assertEqual(self.rows[2]["text"], "")
 
     def test_every_heading_is_13pt_bold_with_4pt_before(self):
         heads = [r for r in self.rows if r["style"].startswith("개요")]
-        self.assertEqual(len(heads), 7)
+        self.assertEqual(len(heads), 6)      # 본문 첫 제목(#)은 맨 위 제목과 같아 빠진다
+        self.assertEqual(sum(r["text"] == "기술과 창세기 서두" for r in self.rows), 1)
         for r in heads:
             self.assertEqual(r["chars"], [(13, True, False)], r["text"])
             self.assertEqual(r["before"], 400, r["text"])
@@ -130,6 +131,16 @@ class HwpxFormatTest(unittest.TestCase):
         i = self.idx("요약:")
         self.assertEqual(self.rows[i - 1]["text"], "")
         self.assertEqual(self.rows[i]["chars"][0], (10, True, False))       # «요약:» 만 굵게
+
+    def test_obsidian_author_line_is_not_repeated_in_the_body(self):
+        from services import hwpx_export as hx, note_layout as nl
+        md = MD.replace("# 기술과 창세기 서두\n", "# 기술과 창세기 서두\n\n" + nl.bib_line("자크 엘륄") + "\n", 1)
+        out = Path(self.tmp.name) / "bib.hwpx"
+        hx.note_md_to_hwpx(md, out)
+        with zipfile.ZipFile(out) as z:
+            sec = z.read("Contents/section0.xml").decode("utf-8")
+        self.assertEqual(sec.count("자크 엘륄"), 2)      # 저자 줄 하나, 속성 표 하나
+        self.assertNotIn("div align", sec)
 
     def test_no_paragraph_without_a_run(self):
         self.assertTrue(all(r["runs"] >= 1 for r in self.rows))

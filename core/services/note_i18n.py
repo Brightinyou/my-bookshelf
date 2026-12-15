@@ -37,11 +37,11 @@ SECTIONS: dict[str, dict[str, str]] = {
         "it": "Contenuto principale", "pt": "Conteúdo principal",
         "nl": "Hoofdinhoud", "ru": "Основное содержание",
     },
-    "diagram": {
-        "ko": "한눈에 보기", "en": "At a Glance", "ja": "図解", "zh": "图解",
-        "de": "Auf einen Blick", "fr": "En un coup d’œil", "es": "De un vistazo",
-        "it": "In sintesi grafica", "pt": "Num relance", "nl": "In één oogopslag",
-        "ru": "Наглядная схема",
+    "diagram": {          # 2026-12-15 «한눈에 보기»에서 바꿈 — 노트에서는 «1장 내용 흐름도»
+        "ko": "내용 흐름도", "en": "Flow of Ideas", "ja": "内容の流れ", "zh": "内容流程图",
+        "de": "Gedankengang", "fr": "Fil des idées", "es": "Flujo de ideas",
+        "it": "Filo delle idee", "pt": "Fluxo das ideias", "nl": "Gedachtegang",
+        "ru": "Ход мысли",
     },
     "quotes": {
         "ko": "핵심 인용", "en": "Key Quotes", "ja": "主要引用", "zh": "核心引用",
@@ -63,12 +63,24 @@ SECTIONS: dict[str, dict[str, str]] = {
     },
 }
 
+# 장 번호를 붙인 도식 제목 — {n} 장 번호, {h} 위 "diagram" 제목
+DIAGRAM_OF_CHAPTER = {"ko": "{n}장 {h}", "en": "Chapter {n}: {h}", "ja": "第{n}章 {h}", "zh": "第{n}章 {h}",
+                      "de": "Kapitel {n}: {h}", "fr": "Chapitre {n} : {h}", "es": "Capítulo {n}: {h}",
+                      "it": "Capitolo {n}: {h}", "pt": "Capítulo {n}: {h}", "nl": "Hoofdstuk {n}: {h}",
+                      "ru": "Глава {n}: {h}"}
+
 # 인용 표의 열 이름. 제목과 달리 구획을 찾는 데 쓰이지 않아 읽기용 별칭이 필요 없다.
 TABLE: dict[str, dict[str, str]] = {
     "topic": {
         "ko": "주제", "en": "Topic", "ja": "主題", "zh": "主题", "de": "Thema",
         "fr": "Sujet", "es": "Tema", "it": "Tema", "pt": "Tema",
         "nl": "Onderwerp", "ru": "Тема",
+    },
+    "terms": {
+        "ko": "용어 풀이", "en": "Terms explained", "ja": "用語の説明", "zh": "术语解释",
+        "de": "Begriffe erklärt", "fr": "Termes expliqués", "es": "Términos explicados",
+        "it": "Termini spiegati", "pt": "Termos explicados", "nl": "Begrippen uitgelegd",
+        "ru": "Пояснение терминов",
     },
     "quote_raw": {
         "ko": "인용(본문 그대로)", "en": "Quote (verbatim)", "ja": "引用（原文のまま）",
@@ -116,6 +128,12 @@ def column(key: str, lang: str | None = None) -> str:
     """인용 표의 열 이름."""
     table = TABLE.get(key, {})
     return table.get(_lang(lang)) or table.get(FALLBACK, key)
+
+
+def diagram_heading(n: int | None, lang: str | None = None) -> str:
+    """도식 제목. 번호 있는 장이면 «3장 내용 흐름도», 머리말처럼 번호가 없으면 «내용 흐름도»."""
+    h = heading("diagram", lang)
+    return (DIAGRAM_OF_CHAPTER.get(_lang(lang)) or DIAGRAM_OF_CHAPTER[FALLBACK]).format(n=n, h=h) if n else h
 
 
 def aliases(key: str) -> tuple[str, ...]:

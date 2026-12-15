@@ -251,6 +251,7 @@ def _translate_retry_prompt(paragraph: str, target: str = "") -> str:
         "Preserve numbering such as section numbers or chapter numbers. "
         "Do not leave any sentence or title untranslated in the source language. "
         "If this is a section heading, translate only the heading text while keeping the numbering. "
+        + _READABLE_RULES +
         f"Output ONLY the {tgt} text.\n\n"
         f"{paragraph}"
     )
@@ -375,10 +376,21 @@ def translate_title(title: str, engine: str, src_lang: str = "",
 
 # 한국어 도착일 때만 쓰는 문체 규칙 — 학술 평서체 고정, 높임말 금지.
 _KO_STYLE_RULES = (
-    "Use ONLY plain declarative academic Korean (평서체/하다체): "
+    "Use ONLY plain declarative written Korean (평서체/하다체): "
     "endings such as -다, -이다, -한다, -였다, -이었다. "
     "DO NOT use any polite/honorific forms — never use -습니다, -입니다, "
     "-해요, -이에요, -지요, -군요, -네요, or any other -요/-니다 endings. "
+)
+
+
+# 고등학생도 읽을 수 있는 번역 (2026-12-15 연구자 요청). 번역은 인용의 바탕이 되므로
+# 쉽게 쓰되 뜻을 빼거나 보태지 않는 선을 함께 못 박는다.
+_READABLE_RULES = (
+    "Write so that a high-school student can read and understand it: prefer common everyday words over rare "
+    "or bookish ones, avoid translationese, split long nested sentences into shorter ones, and make clear who does "
+    "what and how the sentences connect. Stay faithful while doing so: keep every claim, qualification, "
+    "negation and degree of certainty; do NOT summarize, omit, soften, or add explanations or examples that "
+    "are not in the source. Keep the standard rendering of established technical terms. "
 )
 
 
@@ -394,7 +406,7 @@ def build_translate_system(src_lang: str = "", target: str = "") -> str:
                 if src_name and src_lang != target else
                 "Detect the source language automatically. ")
     style = _KO_STYLE_RULES if target == "ko" else (
-        f"Write in formal academic prose appropriate for scholarly writing in {tgt_name}; "
+        f"Write in clear, plain written prose in {tgt_name}; "
         "do not use conversational or promotional register. "
     )
     return (
@@ -415,7 +427,7 @@ def build_translate_system(src_lang: str = "", target: str = "") -> str:
         "Keep as-is only: scripture references, a source-language word that the text discusses "
         "as a word (e.g. the Spanish word responsabilidad), abbreviations such as AI, and "
         "parenthetical citations (author, year, page), DOIs and URLs. "
-        + style +
+        + style + _READABLE_RULES +
         "The text may be an incomplete fragment cut mid-sentence (PDF page breaks): "
         "translate it as-is anyway — NEVER comment on it, NEVER ask for more context, "
         "NEVER say the text is incomplete. "

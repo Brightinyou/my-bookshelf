@@ -37,7 +37,7 @@ _BODY_SIZE_PT = 10
 #
 # ★2026-12-15 연구자가 한글에서 직접 고친 본(«수정_기술과 창세기 서두…hwpx»)에 맞춘다.
 #   · 제목: 20pt 왼쪽 → 13pt 굵게 **가운데**
-#   · 저자·서지 줄: 기울임 10pt **오른쪽**, 그 아래 빈 줄 하나
+#   · 저자·서지 줄: 10pt **오른쪽**(기울임 없음), 그 아래 빈 줄 하나
 #   · 제목류(개요 1~6): 17/15/13pt → **모두 13pt 굵게**, 위 간격 10pt → 4pt
 #   · 제목류 **앞에 빈 줄**, 제목 다음이 줄글이면 **뒤에도 빈 줄**
 #   · «#키워드 — 풀이» 줄: 굵게 → 보통 글씨
@@ -119,22 +119,21 @@ def _blank_line(doc) -> None:
     _apply_spacing(doc)
 
 
-def _line_kind(ln: str) -> str:
-    """한 줄이 무엇으로 바뀌는지 — 빈 줄을 어디에 넣을지 정하는 데 쓴다."""
-    t = ln.strip()
-    if not t:
-        return "empty"
-    if t.startswith("|"):
-        return "table"
-    if re.match(r"^#{1,6}\s+\S", t):
-        return "heading"
-    if t.startswith(">"):
-        return "quote"
-    if t.startswith("#"):
-        return "tag"
-    if re.match(r"^[-*]\s+", t):
-        return "bullet"
-    return "prose"
+from services.note_layout import blank_after_heading, blank_before, line_kind as _line_kind, properties, repeats_title  # noqa: E402
+
+
+def _add_page_number(doc) -> None:
+    """아래쪽 가운데에 «- 1 -» 꼴 쪽 번호 — 처음부터 끝까지 이어서 센다 (2026-12-15 연구자 결정).
+
+    python-hwpx 는 바닥글 번호(autoNum)와 «쪽 번호 매기기»(pageNum)를 함께 넣는다. 둘 다 두면
+    번호가 두 번 나올 수 있어 바닥글 번호만 남긴다."""
+    doc.page.set_page_number(align="CENTER", position="BOTTOM_CENTER", prefix="- ", suffix=" -")
+    section = doc.sections[0]
+    for parent in list(section.element.iter()):
+        for child in list(parent):
+            if str(child.tag).endswith("}ctrl") and any(str(x.tag).endswith("}pageNum") for x in child):
+                parent.remove(child)
+    section.mark_dirty()
 
 
 def _add_inline(paragraph, text: str) -> None:
@@ -170,7 +169,7 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
     fm.update(meta or {})
     body = _strip_emoji(body)
 
-    title = _strip_emoji(fm.get("title") or (meta or {}).get("title") or "")
+    title = _strip_emoji(fm.get("work_title") or fm.get("title") or (meta or {}).get("title") or "")
     if title:
         # add_heading()이 아니라 일반 문단 + 큰 굵은 글자로 — add_heading을 쓰면 본문의
         # 첫 "# " 헤딩(레벨 1)과 개요 번호를 공유해 "1. 제목" 다음이 "2. 첫 헤딩"으로
@@ -183,25 +182,48 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
     )
     if _bib:
         _p = _new_paragraph(doc)
-        _p.add_run(_bib, italic=True, size=10)
+        # 기울임 없이 (2026-12-15 연구자 요청 — 한글 글꼴의 기울임은 억지로 눕힌 글자라 흉하다).
+        _p.add_run(_bib)
         _apply_spacing(doc, alignment="right")
+    if title or _bib:
+        _blank_line(doc)            # 머리(제목·저자) 아래 한 줄 띄고 본문
+    _props = properties({k: _strip_emoji(v) for k, v in fm.items()})
+    if len(_props) > 1:             # 옵시디언 노트의 속성 — 제목 하나뿐이면 표를 만들지 않는다
+        _tbl = doc.add_table(len(_props), 2)
+        _tbl.set_column_widths([28, 122])
+        for _row, (_name, _value) in enumerate(_props):
+            _tbl.set_cell_text(_row, 0, _name)
+            _tbl.set_cell_text(_row, 1, _value)
         _blank_line(doc)
 
     # ── 본문 라인 단위 변환 ──
+    # 도식은 그림으로 넣는다(2026-12-15 연구자 요청). 그리지 못한 것만 화살표 글 목록으로.
+    from services import diagram_image as _di
     from services.diagram import flow_text
-    lines = flow_text(body).splitlines()     # 도식은 화살표 글 목록으로 (2026-12-15)
+    body, _diagrams = _di.extract(body)
+    lines = flow_text(body).splitlines()
     i = 0
     prev = "start"          # 바로 앞에 만든 것: start·heading·blank·table·quote·tag·bullet·prose
+    _title_seen = False
     while i < len(lines):
         ln = lines[i].rstrip()
         if not ln.strip():
             i += 1
             continue
+        _dm = _di.MARK_RE.match(ln.strip())
+        if _dm:                     # 도식 그림 — 가운데에
+            _png, _w, _h = _diagrams[int(_dm.group(1))]
+            doc.add_picture(_png, "png", width_mm=_w, height_mm=_h, align="center")
+            i += 1
+            prev = "table"
+            continue
         kind = _line_kind(ln)
+        if kind == "bib":           # 옵시디언 노트용 저자 줄 — 위에서 이미 만들었다
+            i += 1
+            continue
         # 제목류 앞에는 빈 줄 — 문서 첫머리이거나 제목이 잇달아 올 때는 넣지 않는다.
         # 키워드 줄 묶음이 끝나고 줄글(«요약: …»)이 이어질 때도 한 줄 띈다.
-        if (kind == "heading" and prev not in ("start", "heading", "blank")) or \
-                (kind == "prose" and prev == "tag"):
+        if blank_before(kind, prev):
             _blank_line(doc)
             prev = "blank"
         # 표(| ... |) — 연속 파이프 줄 묶기 (구분선 |---| 은 건너뜀)
@@ -224,13 +246,20 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         h = re.match(r"^(#{1,6})\s+(.*)$", ln)
         if h:
             _lvl = len(h.group(1))
+            # 맨 위 제목을 되풀이하는 첫 제목(#)은 쓰지 않는다.
+            if _lvl == 1 and title and not _title_seen and repeats_title(_strip_emoji(h.group(2)), title, fm.get("title", "")):
+                _title_seen = True
+                i += 1
+                continue
             doc.add_heading(h.group(2), level=_lvl, char_pr_id_ref=_heading_chars[_lvl])
             _apply_spacing(doc, spacing_before_pt=_HEADING_BEFORE_PT)
             i += 1
             prev = "heading"
             # 제목 다음이 줄글이면 한 줄 띄고 시작한다(키워드·목록·표·인용은 바로 붙인다).
             _nxt = next((x for x in lines[i:] if x.strip()), "")
-            if _line_kind(_nxt) == "prose":
+            if _di.MARK_RE.match(_nxt.strip()):        # 제목만 쪽 끝에 남지 않게 그림과 함께 넘긴다
+                doc.styles.apply_paragraph_format(paragraph_index=len(doc.paragraphs) - 1, keep_with_next=True)
+            elif blank_after_heading(_nxt):
                 _blank_line(doc)
                 prev = "blank"
             continue
@@ -267,6 +296,7 @@ def note_md_to_hwpx(md: str, out_path: Path, *, meta: dict | None = None) -> Pat
         i += 1
         prev = "prose"
 
+    _add_page_number(doc)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     _clear_outline_numbers(doc)
     doc.save_to_path(str(out_path))
@@ -280,7 +310,7 @@ def build_hwpx_from_chapter_summaries(ws_name: str, stem: str, out_dir: Path) ->
 
     tmp = Path(tempfile.mkdtemp(prefix="mb_hwpx_"))
     try:
-        ok, msg = build_wiki_from_chapter_summaries(ws_name, stem, wiki_dir=tmp)
+        ok, msg = build_wiki_from_chapter_summaries(ws_name, stem, wiki_dir=tmp, pictures=False)
         if not ok:
             return False, msg
         md_path = Path(msg)

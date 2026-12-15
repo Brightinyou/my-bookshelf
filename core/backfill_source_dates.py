@@ -23,7 +23,7 @@ def nfc(text: str) -> str:
 
 def norm_key(text: str) -> str:
     text = nfc(text).lower()
-    text = re.sub(r"\.(txt|pdf|md)$", "", text)
+    text = re.sub(r"\.(txt|pdf|md|docx|hwpx?|epub)$", "", text)
     text = re.sub(r"^add_pdf[_\s-]*", "", text)
     text = re.sub(r"_?(?:ko|번역|레퍼런스삭제_번역)$", "", text)
     text = re.sub(r"_home-miniui-macmini\.local_.*?_conflict$", "", text)

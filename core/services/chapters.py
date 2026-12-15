@@ -582,21 +582,30 @@ def find_overview_file(ws_name: str, stem: str) -> Path | None:
     return legacy if legacy.exists() else None
 
 
+def frontmatter_end(text: str) -> int:
+    """머리말(--- … ---)이 끝나는 자리. 글자 수로 자르면 긴 제목 줄 뒤를 놓친다 (2026-12-15)."""
+    end = text.find("\n---", 3) if text.startswith("---") else -1
+    return end + 1 if end != -1 else min(len(text), 400)
+
+
 def load_overview_file(path: Path) -> dict | None:
     """_overview.md → {"category","author","summary","intro"}. 실패 시 None."""
     try:
         text = path.read_text(encoding="utf-8", errors="ignore")
-        m = _re.search(r"(?m)^category:\s*(.+)$", text[:400])
+        head = text[:frontmatter_end(text)]
+        m = _re.search(r"(?m)^category:\s*(.+)$", head)
         category = m.group(1).strip() if m else "기타"
-        ma = _re.search(r"(?m)^author:\s*(.+)$", text[:400])
-        mm = _re.search(r"(?m)^model:\s*(.+)$", text[:400])
-        mp = _re.search(r"(?m)^published:\s*(.+)$", text[:400])
-        mpub = _re.search(r"(?m)^publisher:\s*(.+)$", text[:400])
+        ma = _re.search(r"(?m)^author:\s*(.+)$", head)
+        mm = _re.search(r"(?m)^model:\s*(.+)$", head)
+        mp = _re.search(r"(?m)^published:\s*(.+)$", head)
+        mpub = _re.search(r"(?m)^publisher:\s*(.+)$", head)
+        mt = _re.search(r"(?m)^title:\s*(.+)$", head)
         summary, intro = parse_summary_md(text)
         if not (summary or intro):
             return None
         return {"category": category, "summary": summary, "intro": intro,
                 "author": ma.group(1).strip() if ma else "",
+                "title": mt.group(1).strip().strip('"') if mt else "",
                 "published_date": mp.group(1).strip().strip('"') if mp else "",
                 "publisher": mpub.group(1).strip().strip('"') if mpub else "",
                 "model": mm.group(1).strip() if mm else ""}
@@ -610,6 +619,7 @@ def summarize_book_overview(ws_name: str, stem: str) -> tuple[bool, str]:
         import chapter_wiki as _cw
     except ImportError:
         return False, "chapter_wiki 임포트 실패"
+    from services import numbering       # numbering 이 이 모듈을 불러오므로 여기서
     ch_dir = chapters_dir(ws_name, stem)
     sections = []
     for i, jf in enumerate(list_summary_files(ch_dir), 1):
@@ -617,9 +627,12 @@ def summarize_book_overview(ws_name: str, stem: str) -> tuple[bool, str]:
         if d is None:
             continue
         title = _re.sub(r"^\d+_", "", jf.stem.replace("_wiki", ""))
-        sections.append({"idx": i, "title": title, "summary": d.get("summary", "")})
+        sections.append({"idx": i, "title": title, "summary": d.get("summary", ""),
+                         "file_no": numbering.file_number(jf.stem)})
     if not sections:
         return False, "장별 요약 없음 — 챕터 요약을 먼저 실행하세요"
+    for s, head in zip(sections, numbering.headings([(s["file_no"], s["title"]) for s in sections])):
+        s["head"] = head
     # 서지 정보(저자·출판사·출판일) 추출용 — 표제지·판권면은 분할 전 '원본 전체 txt'
     # 앞·뒤에 있으므로 그것을 우선 사용하고, 없으면 첫/끝 챕터 txt로 폴백한다.
     head_text = ""
@@ -654,6 +667,10 @@ def summarize_book_overview(ws_name: str, stem: str) -> tuple[bool, str]:
     author = (ov.get("author") or "").strip() or _author_from_stem(stem)
     published = (ov.get("published_date") or "").strip()
     publisher = (ov.get("publisher") or "").strip()
+    # 원래 제목(파일 이름이 아닌) — 한 줄, 너무 길면 버린다 (2026-12-15)
+    work_title = " ".join(str(ov.get("title") or "").split())
+    if len(work_title) > 200:
+        work_title = ""
     # '#키워드 — 해설' 한 줄씩 — 줄바꿈 보존 (2026-07-09)
     keywords = "\n".join(ln.strip() for ln in (ov.get("keywords") or "").splitlines() if ln.strip())
     out = overview_file_for(ws_name, stem)
@@ -665,7 +682,8 @@ def summarize_book_overview(ws_name: str, stem: str) -> tuple[bool, str]:
             pass
     out.write_text(
         "---\n"
-        f"book: {stem}\n"
+        + (f"title: {work_title}\n" if work_title else "")
+        + f"book: {stem}\n"
         + (f"author: {author}\n" if author else "")
         + f"category: {ov.get('category', '기타')}\n"
         + (f"published: {published}\n" if published else "")
@@ -698,6 +716,8 @@ def summarize_one_chapter(ch_path: Path, book_stem: str) -> tuple[bool, str]:
             keys = ", ".join(sorted(map(str, data.keys()))) or "없음"
             raise RuntimeError(f"요약 응답 필드 부족(summary/body 없음, keys={keys})")
         author = (data.get("author") or "").strip() or _author_from_stem(book_stem)
+        from services import numbering
+        numbering.save_translated_title(ch_path, data.get("title_tr"))
         (ch_path.with_name(ch_path.stem + "_wiki.md")).write_text(
             _format_summary_md(book_stem, chap_title, data["summary"], data["body"], author),
             encoding="utf-8",

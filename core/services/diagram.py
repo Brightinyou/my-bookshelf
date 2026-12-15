@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""장별 요약의 «한눈에 보기» 도식 (2026-12-15).
+"""장별 요약의 «내용 흐름도» 도식 (2026-12-15).
 
 AI 에게는 상자(nodes)와 화살표(edges) 목록만 받고, Mermaid 문법은 여기서 만든다.
 모델이 문법을 직접 쓰면 괄호·따옴표 하나로 그림 전체가 오류 상자가 되기 때문이다.
@@ -19,6 +19,8 @@ from services import note_i18n as NI
 MAX_NODES = 12
 MAX_LABEL = 40
 MAX_EDGE_LABEL = 16
+MAX_TERMS = 6
+MAX_MEANING = 160
 
 # 역할 → 색. 글자색까지 정해 두어 옵시디언 밝은·어두운 화면 모두에서 읽힌다.
 STYLES = {
@@ -30,7 +32,7 @@ STYLES = {
 }
 
 PROMPT_FIELD = """,
-  "diagram": {"nodes": [{"id": "a", "label": "상자 글", "role": "start|key|point|result|limit"}], "edges": [{"from": "a", "to": "b", "label": "", "weak": false}]}"""
+  "diagram": {"nodes": [{"id": "a", "label": "상자 글", "role": "start|key|point|result|limit"}], "edges": [{"from": "a", "to": "b", "label": "", "weak": false}], "terms": [{"term": "어려운 말", "meaning": "쉬운 뜻풀이"}]}"""
 
 PROMPT_RULE = """
 [도식 — "diagram"]
@@ -41,6 +43,7 @@ PROMPT_RULE = """
 - ⭐ 화살표는 원문이 두 내용을 직접 이어 말할 때만 긋는다. 글에서 차례로 나온다는 이유만으로 잇지 않는다.
 - 화살표는 from에서 to로 읽는다. label을 붙이면 "from이 to를 (label)"로 읽어 뜻이 맞아야 한다 — 새 관점이 옛 관점을 비판하면 from이 새 관점이다.
 - edges의 label은 관계가 화살표만으로 분명하지 않을 때만 짧게 쓴다(예: 비판, 전제). 원문이 가능성으로만 말한 관계는 weak를 true로 둔다.
+- ⭐ terms: 도식의 상자·화살표 글에 나온 말 가운데 **고등학생이 모를 만한 용어**를 모두 풀이한다(없으면 빈 목록, 많아도 6개). term은 도식에 쓴 글자 그대로, meaning은 이 장에서 쓰인 뜻을 쉬운 말 한 문장(60자 안팎)으로 쓴다. 이 장에 뜻이 나오지 않으면 사전적인 뜻만 쓰고 끝에 "(일반적 뜻)"을 붙인다.
 - 관계나 흐름으로 그릴 만한 내용이 없으면 nodes와 edges를 빈 목록으로 둔다.
 """
 
@@ -115,18 +118,40 @@ def to_mermaid(data) -> str:
     return "\n".join(out)
 
 
-def section(code: str) -> str:
-    return f"{NI.md_heading('diagram')}\n\n```mermaid\n{code}\n```"
+def terms_md(data) -> str:
+    """도식 아래에 붙일 «용어 풀이» 목록. 도식에 실제로 나온 말만 싣는다."""
+    code = to_mermaid(data)
+    raw = data.get("terms") if code else None
+    if not isinstance(raw, list):
+        return ""
+    shown = re.sub(r"\s+", "", _unesc("\n".join(
+        ln for ln in code.splitlines() if _NODE.match(ln) or _EDGE.match(ln))))
+    out, seen = [], set()
+    for t in raw:
+        if not isinstance(t, dict):
+            continue
+        term, meaning = _clean(t.get("term"), MAX_LABEL), _clean(t.get("meaning"), MAX_MEANING)
+        key = re.sub(r"\s+", "", term)
+        if key and meaning and key in shown and key not in seen and len(out) < MAX_TERMS:
+            seen.add(key)
+            out.append(f"- **{term}** — {meaning}")
+    return f"**{NI.column('terms')}**\n\n" + "\n".join(out) if out else ""
 
 
-def insert(body: str, code: str) -> str:
+def section(code: str, terms: str = "") -> str:
+    return f"{NI.md_heading('diagram')}\n\n```mermaid\n{code}\n```" + (f"\n\n{terms}" if terms else "")
+
+
+def insert(body: str, code: str, terms: str = "") -> str:
     """도식 구획을 «주요 내용» 앞에 넣는다. 그 제목이 없으면 맨 앞."""
-    if not code:
-        return body
+    return _insert_block(body, section(code, terms)) if code else body
+
+
+def _insert_block(body: str, block: str) -> str:
     lines = body.split("\n")
     at = next((i for i, ln in enumerate(lines) if NI.is_heading(ln, "main")), 0)
     head, tail = "\n".join(lines[:at]).rstrip(), "\n".join(lines[at:]).lstrip("\n")
-    return "\n\n".join(x for x in (head, section(code), tail) if x)
+    return "\n\n".join(x for x in (head, block, tail) if x)
 
 
 def find(body: str) -> str:
@@ -134,14 +159,45 @@ def find(body: str) -> str:
     return m.group(1) if m else ""
 
 
-def keep(old_body: str, new_body: str) -> str:
-    """노트를 AI 로 다시 쓴 뒤에도 원래 도식을 그대로 지킨다."""
-    code = find(old_body)
-    if not code:
-        return new_body
-    if find(new_body):
-        return _SECTION_FENCE.sub(lambda _: f"```mermaid\n{code}\n```", new_body, count=1)
-    return insert(new_body, code)
+def titled(body: str, head: str) -> str:
+    """도식 제목에 장 번호를 붙인다 — «## 3장 내용 흐름도». head 는 노트의 장 제목(«03. …»).
+
+    제목이 아니라 **도식 바로 위 제목 줄**을 찾으므로 예전 이름(«한눈에 보기»)도 바뀐다."""
+    m = re.match(r"(\d+)\. ", head or "")
+    name = NI.diagram_heading(int(m.group(1)) if m else None)
+    return re.sub(r"(?m)^(#{1,6}) [^\n]+(\n+```mermaid)", lambda k: f"{k.group(1)} {name}{k.group(2)}", body, count=1)
+
+
+# 도식(Mermaid 또는 옵시디언에 넣은 그림)과 바로 아래 «용어 풀이»
+_BLOCK = re.compile(r"(?m)^(?:```mermaid[^\n]*\n.*?\n```|!\[\[[^\]\n]+ 흐름도 \d+\.png(?:\|\d+)?\]\])"
+                    r"(?:\n+\*\*(?:" + "|".join(re.escape(v) for v in NI.TABLE["terms"].values())
+                    + r")\*\*\n+(?:- [^\n]+(?:\n|\Z))+)?", re.S)
+
+
+def hide(body: str) -> tuple[str, list[str]]:
+    """AI 에게 노트를 다시 쓰게 하기 전에 도식을 «⟦도식 1⟧» 표시로 바꿔 둔다."""
+    kept: list[str] = []
+
+    def swap(m):
+        kept.append(m.group(0).rstrip("\n"))
+        return f"⟦도식 {len(kept)}⟧" + ("\n" if m.group(0).endswith("\n") else "")
+    return _BLOCK.sub(swap, body or ""), kept
+
+
+def restore(body: str, kept: list[str]) -> str | None:
+    """표시를 도식으로 되돌린다. 빠진 것이 있으면 None — 하나뿐이면 «주요 내용» 앞에 넣는다."""
+    gone = []
+    for n, block in enumerate(kept, 1):
+        mark = f"⟦도식 {n}⟧"
+        if body.count(mark) == 1:
+            body = body.replace(mark, block)
+        else:
+            gone.append(block)
+    if not gone:
+        return body
+    if len(kept) > 1:
+        return None
+    return _insert_block(body.replace("⟦도식 1⟧", ""), f"{NI.md_heading('diagram')}\n\n{gone[0]}")
 
 
 def flow_text(md: str) -> str:

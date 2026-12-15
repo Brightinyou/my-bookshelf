@@ -40,6 +40,7 @@ PROMPT = """아래는 이미 완성된 옵시디언 책 노트입니다. **내�
 5. keywords: 기존 tags를 바탕으로 '#키워드 — 이 노트 내용에 근거한 개념 해설 1~2문장' 형식 5~8개.
    한 줄에 하나씩, **모든 키워드에 해설 필수**, 키워드는 공백 없는 한국어, 원어는 해설 쪽에.
 6. 노트의 섹션 구조(##, ###)와 제목은 유지. 표·인용문은 그대로 보존.
+7. «⟦도식 1⟧» 같은 줄은 그림 자리다. 지우거나 옮기지 말고 그 자리에 글자 그대로 둔다.
 
 [출력] JSON only: {{"author": "...", "body": "(개선된 본문 전체 — frontmatter 제외, '# 제목'부터. '## 핵심 키워드' 섹션 없이)", "keywords": "(한 줄씩 #키워드 — 해설)"}}
 
@@ -107,13 +108,15 @@ def improve(path: Path) -> str:
     fm, body = split_frontmatter(text)
 
     prov, model = llm.wiki_provider_model()
-    data = llm.complete_json(prov, model, "", PROMPT.format(note=text), max_tokens=20000)
+    from services import diagram
+    hidden, kept = diagram.hide(text)
+    data = llm.complete_json(prov, model, "", PROMPT.format(note=hidden), max_tokens=20000)
     new_body = (data.get("body") or "").strip()
     keywords = "\n".join(ln.strip() for ln in (data.get("keywords") or "").splitlines() if ln.strip().startswith("#"))
     author = (data.get("author") or "").strip()
 
     # 내용 유실 방어 — 개선본이 원본보다 크게 줄면 원본 유지
-    if len(new_body) < max(600, int(len(body.strip()) * 0.6)) or "## " not in new_body:
+    if len(new_body) < max(600, int(len(diagram.hide(body.strip())[0]) * 0.6)) or "## " not in new_body:
         return "실패(검증 미달 — 원본 유지)"
     # 어느 언어의 키워드 구획이든 떼어 낸다 — 한국어만 지우면 독일어 노트에
     # 구획이 둘로 늘어난다. 다시 붙일 때는 지금 도착언어의 제목을 쓴다.
@@ -121,8 +124,9 @@ def improve(path: Path) -> str:
     new_body = re.sub(rf"\n#{{2,3}} (?:{_alts})\n[\s\S]*$", "", new_body).rstrip()
     if keywords:
         new_body += "\n\n" + NI.md_heading("keywords") + "\n" + keywords
-    from services import diagram
-    new_body = diagram.keep(body, new_body)
+    new_body = diagram.restore(new_body, kept)
+    if new_body is None:
+        return "실패(도식 자리 유실 — 원본 유지)"
 
     used = llm.effective_wiki_model()
     head = fm.rstrip()
