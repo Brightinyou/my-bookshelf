@@ -130,6 +130,17 @@ def column(key: str, lang: str | None = None) -> str:
     return table.get(_lang(lang)) or table.get(FALLBACK, key)
 
 
+# 책 전체를 한 장에 담은 도식의 제목 (2026-12-15)
+DIAGRAM_OF_BOOK = {"ko": "전체 내용 흐름도", "en": "The Whole Book: Flow of Ideas", "ja": "全体の流れ", "zh": "全书内容流程图",
+                   "de": "Gedankengang des ganzen Buches", "fr": "Fil des idées du livre", "es": "Flujo de ideas del libro",
+                   "it": "Filo delle idee del libro", "pt": "Fluxo das ideias do livro", "nl": "Gedachtegang van het hele boek",
+                   "ru": "Ход мысли всей книги"}
+
+
+def book_diagram_heading(lang: str | None = None) -> str:
+    return DIAGRAM_OF_BOOK.get(_lang(lang)) or DIAGRAM_OF_BOOK[FALLBACK]
+
+
 def diagram_heading(n: int | None, lang: str | None = None) -> str:
     """도식 제목. 번호 있는 장이면 «3장 내용 흐름도», 머리말처럼 번호가 없으면 «내용 흐름도»."""
     h = heading("diagram", lang)

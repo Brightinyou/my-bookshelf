@@ -270,7 +270,7 @@ Work through the menu at the top from left to right. Add files by **dragging the
 
    <img src="docs/img/obsidian/en-4-export.png" width="560" alt="Export screen — the Obsidian switch">
 
-5. The note appears in Obsidian, with a **“Chapter 1: Flow of Ideas”** picture for each chapter. Word and Hangul documents carry the same picture. (The sample note in the picture is in Korean.) If you see text such as `![[…]]` instead of a picture, press `Ctrl+E` (`⌘E` on a Mac) to switch to reading view.
+5. The note appears in Obsidian, with one picture of the whole book at the front and a **“Chapter 1: Flow of Ideas”** picture for each chapter. Word and Hangul documents carry the same picture. (The sample note in the picture is in Korean.) If you see text such as `![[…]]` instead of a picture, press `Ctrl+E` (`⌘E` on a Mac) to switch to reading view.
 
    <img src="docs/img/obsidian/en-5-note.png" width="600" alt="A summary note with its diagram in Obsidian">
 

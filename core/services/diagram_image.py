@@ -315,18 +315,23 @@ def _layout(nodes, edges, font, small, wrap, label_wrap) -> dict:
         for i, chain in enumerate(chains):
             if not chain:
                 continue
-            inner = chain[1:-1]
-            tries = [ends["in", i], ends["out", i]]
-            if len(inner) > 1:                 # 여러 줄을 지나는 선은 한 번에 곧게 내려갈 빈 세로길을 찾는다
-                mid = (tries[0] + tries[1]) / 2
-                tries += sorted((n * 6 * S for n in range(1, int(width / (6 * S)))), key=lambda v: abs(v - mid))
-            for x in tries:
-                if x - max(size[k][0] for k in inner) / 2 < 4 * S or x + max(size[k][0] for k in inner) / 2 > width - 4 * S:
+            # 글이 붙은 칸은 따로, 나머지 칸들은 한 세로길에 맞춘다 — 그림 밖으로 조금 나가도 된다
+            said_at = [k for k in chain[1:2] if edges[i][2] and k != chain[-1]]
+            lane = [k for k in chain[1:-1] if k not in said_at]
+            near = [ends["in", i], ends["out", i]]
+            for group in (said_at, lane):
+                if not group:
                     continue
-                if all(free(x, k, k[1]) for k in inner):
-                    for k in inner:
-                        cx[k] = x
-                    break
+                tries = list(near) if group is said_at or not said_at else [cx[said_at[0]], *near]      # 글 바로 아래로 곧게
+                if group is lane and len(lane) > 1:
+                    mid = (near[0] + near[1]) / 2
+                    reach = int(60 * S / (6 * S))
+                    tries += sorted((n * 6 * S for n in range(-reach, int(width / (6 * S)) + reach)), key=lambda v: abs(v - mid))
+                for x in tries:
+                    if all(free(x, k, k[1]) for k in group):
+                        for k in group:
+                            cx[k] = x
+                        break
         for side, pick, nxt in (("out", 0, 1), ("in", -1, -2)):      # 조금 어긋난 것은 상자 쪽 자리를 옮겨 곧게
             for i, chain in enumerate(chains):
                 if not chain:
@@ -337,6 +342,11 @@ def _layout(nodes, edges, font, small, wrap, label_wrap) -> dict:
                 if abs(x - cx[k]) <= size[k][0] / 2 - 16 * S and all(
                         abs(x - v) >= 13 * S and (x - v) * (was - v) > 0 for v in others):
                     ends[side, i] = x
+
+    shift = MARGIN - min(cx[k] - size[k][0] / 2 for r in ranks for k in r)      # 넓어진 만큼 그림을 키운다
+    cx = {k: v + shift for k, v in cx.items()}
+    ends = {k: v + shift for k, v in ends.items()}
+    width = int(max(cx[k] + size[k][0] / 2 for r in ranks for k in r) + MARGIN)
 
     # 줄 사이마다 가로로 가는 선들의 높이를 정한다 — 겹치지 않고, 엇갈림이 가장 적게
     stops = [[ends["out", i]] + [cx[k] for k in c[1:-1]] + [ends["in", i]] if c else None for i, c in enumerate(chains)]

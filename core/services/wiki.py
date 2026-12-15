@@ -475,6 +475,9 @@ def build_wiki_from_chapter_summaries(ws_name: str, stem: str, wiki_dir: Path | 
         ov = _cw.generate_overview(stem, sections)
     cat  = ov.get("category", "기타")
     intro = ov.get("intro", "")
+    # 장별 흐름도에 앞서 책 전체의 흐름도 — 모든 장을 담는다 (2026-12-15 연구자 요청)
+    from services import book_diagram as _bd
+    intro = _bd.ensure(stem, sections, intro, ov_file)
     summ  = ov.get("summary", "")
     author = (ov.get("author") or "").strip() or _author_from_stem(stem)
     # 외국인 저자는 알파벳 이름까지 — «자크 엘륄(Jacques Ellul)» (2026-12-15 연구자 요청).
